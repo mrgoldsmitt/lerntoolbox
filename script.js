@@ -477,6 +477,18 @@ function init() {
     // Initialize Excuse Toggle
     const excuseTimeUnitToggle = document.getElementById('excuse-time-unit-toggle');
     if (excuseTimeUnitToggle) toggleExcuseTimeUnit(excuseTimeUnitToggle.checked);
+
+    // Deep-link support for Fastbuzz Join (?fastbuzz=123456 or ?pin=123456)
+    try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const fbPin = (urlParams.get('fastbuzz') || urlParams.get('pin') || '').trim();
+        if (/^\d{6}$/.test(fbPin)) {
+            setMode('fastbuzz', true);
+            if (window.fastbuzzApp && typeof window.fastbuzzApp.openJoinWithPin === 'function') {
+                window.fastbuzzApp.openJoinWithPin(fbPin);
+            }
+        }
+    } catch (_) {}
 }
 
 function toggleAutoSave(active) {
@@ -1335,6 +1347,8 @@ function toggleTheme() {
         nextTheme = 'gray';
     } else if (currentTheme === 'gray') {
         nextTheme = 'dark-gray';
+    } else if (currentTheme === 'dark-gray') {
+        nextTheme = 'webuntis';
     } else {
         nextTheme = 'light';
     }
@@ -1355,10 +1369,11 @@ function toggleTheme() {
 
 function applyTheme(theme) {
     // Remove old classes
-    document.body.classList.remove('light-mode', 'gray-mode', 'dark-gray-mode');
+    document.body.classList.remove('light-mode', 'gray-mode', 'dark-gray-mode', 'webuntis-mode');
     document.body.removeAttribute('data-theme');
 
-    // Apply new theme
+    // Apply new theme on both root and body (color-scheme applies viewport-wide on html)
+    document.documentElement.setAttribute('data-theme', theme);
     document.body.setAttribute('data-theme', theme);
     if (theme === 'light') {
         document.body.classList.add('light-mode');
@@ -1366,6 +1381,19 @@ function applyTheme(theme) {
         document.body.classList.add('gray-mode');
     } else if (theme === 'dark-gray') {
         document.body.classList.add('dark-gray-mode');
+    } else if (theme === 'webuntis') {
+        document.body.classList.add('webuntis-mode');
+    }
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+        themeMeta.setAttribute('content', theme === 'gray' ? '#f0f0f0' : (theme === 'dark-gray' ? '#333333' : '#0086cb'));
+    }
+
+    if (theme === 'webuntis') {
+        window.WebUntisDrawer?.syncLayout();
+    } else {
+        window.WebUntisDrawer?.deactivate();
     }
 
     updateThemeIcons(theme);
@@ -1396,10 +1424,17 @@ function updateThemeIcons(theme) {
         // Let's use a square with half fill or similar to distinguish
         iconSVG = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><path d="M12 3v18"></path></svg>';
         labelText = 'Dunkelgrau';
+    } else if (theme === 'webuntis') {
+        iconSVG = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><rect x="3" y="3" width="6" height="18" rx="2" fill="currentColor" opacity="0.35" stroke="none"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>';
+        labelText = 'WebUntis-Stil';
     }
 
     if (headerBtn) headerBtn.innerHTML = iconSVG;
     if (sidebarIcon) sidebarIcon.innerHTML = iconSVG;
+    if (sidebarBtn && labelText) {
+        sidebarBtn.title = `Design wechseln (Aktuell: ${labelText})`;
+        sidebarBtn.setAttribute('aria-label', `Design wechseln – aktuell ${labelText}`);
+    }
 }
 
 function setMode(mode, silent = false) {
@@ -1429,6 +1464,9 @@ function setMode(mode, silent = false) {
     }
 
     document.body.classList.toggle('digiboard-active', mode === 'digiboard');
+    if (mode !== 'fastbuzz') {
+        document.body.classList.remove('fastbuzz-fullscreen');
+    }
 
     // Sections
     document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
@@ -1449,6 +1487,16 @@ function setMode(mode, silent = false) {
     } else if (mode === 'flashcards') {
         document.getElementById('flashcards-section').classList.add('active');
         initFlashcards();
+    } else if (mode === 'fastbuzz') {
+        document.getElementById('fastbuzz-section').classList.add('active');
+        if (window.fastbuzzApp) {
+            if (!window.fastbuzzApp.initialized) {
+                window.fastbuzzApp.init();
+            }
+            if (typeof window.fastbuzzApp.onActivate === 'function') {
+                window.fastbuzzApp.onActivate();
+            }
+        }
     } else if (mode === 'pomodoro') {
         document.getElementById('pomodoro-section').classList.add('active');
         initPomodoro();
@@ -1474,7 +1522,13 @@ function setMode(mode, silent = false) {
     }
 
     // Mobile: Close Sidebar on selection
-    if (window.innerWidth <= 768) {
+    if (window.WebUntisDrawer && window.WebUntisDrawer.isActive()) {
+        const mainContent = document.querySelector('.main-content');
+        if (mainContent) mainContent.scrollTop = 0;
+        if (window.WebUntisDrawer.isDrawerMode()) {
+            window.WebUntisDrawer.close();
+        }
+    } else if (window.innerWidth <= 768) {
         document.body.classList.add('sidebar-collapsed');
         sidebar.classList.remove('open');
     }
@@ -1483,6 +1537,11 @@ function setMode(mode, silent = false) {
 }
 
 function toggleSidebar() {
+    if (window.WebUntisDrawer && window.WebUntisDrawer.isActive()) {
+        window.WebUntisDrawer.toggle();
+        return;
+    }
+
     if (window.innerWidth > 768) {
         document.body.classList.toggle('sidebar-collapsed');
     } else {

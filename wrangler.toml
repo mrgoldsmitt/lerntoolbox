@@ -1,8 +1,13 @@
 name = "lerntoolbox"
 pages_build_output_dir = "."
-compatibility_date = "2024-03-20"
+compatibility_date = "2025-05-01"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "lerntoolbox-db"
 database_id = "92fc2084-1648-4090-9724-f4e1aef980c9"
+
+[[durable_objects.bindings]]
+name = "FASTBUZZ_ROOMS"
+class_name = "FastbuzzRoom"
+script_name = "lerntoolbox-fastbuzz-realtime"

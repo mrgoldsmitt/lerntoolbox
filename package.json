@@ -1,12 +1,14 @@
 {
   "name": "lerntoolbox",
-  "version": "0.12.0",
-  "description": "Digitale Lernplattform für Schule und Unterricht (Mindmap, Kanban, Flashcards, Entschuldigungen, Digiboard)",
+  "version": "0.14.0",
+  "description": "Digitale Lernplattform für Schule und Unterricht (Mindmap, Kanban, Flashcards, Fastbuzz, Entschuldigungen, Digiboard)",
   "main": "script.js",
   "type": "module",
   "scripts": {
     "dev": "wrangler pages dev .",
+    "dev:realtime": "wrangler dev --config workers/fastbuzz-realtime/wrangler.toml",
     "deploy": "wrangler pages deploy . --project-name lerntoolbox",
+    "deploy:realtime": "wrangler deploy --config workers/fastbuzz-realtime/wrangler.toml",
     "db:migrate": "wrangler d1 execute lerntoolbox-db --file=./schema.sql --remote",
     "token:create": "node scripts/create-token.js",
     "backup": "node scripts/backup.js"
@@ -17,8 +19,10 @@
     "mindmap",
     "kanban",
     "flashcards",
+    "fastbuzz",
     "digiboard",
     "cloudflare-pages",
+    "durable-objects",
     "pwa"
   ],
   "author": "mrgoldsmitt",

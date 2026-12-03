@@ -29,7 +29,7 @@ export async function onRequestPost({ request, env }) {
 
         const body = await request.json().catch(() => ({}));
         const name = (body.name || 'API Token').trim().slice(0, 100);
-        const scopes = body.scopes || 'kanban:read,kanban:write';
+        const scopes = body.scopes || 'kanban:read,kanban:write,fastbuzz:read,fastbuzz:write';
         const expiresInDays = parseInt(body.expires_in_days, 10);
 
         const tokenId = generateId();

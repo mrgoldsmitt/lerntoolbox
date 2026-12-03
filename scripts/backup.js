@@ -3,7 +3,8 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const version = '0.12.0';
+const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const version = pkg.version;
 const backupDir = 'L:\\SynologyDrive\\Office\\Arbeit\\01 Schule\\01 Unterrichtsmaterial\\Lerntoolbox\\1 Mit Backend';
 const targetZip = path.join(backupDir, `lerntoolbox_backup v.${version}.zip`);
 
@@ -17,7 +18,7 @@ if (!fs.existsSync(backupDir)) {
 
 // Parent folder is C:\Projekte\Lerntoolbox
 const parentDir = 'C:\\Projekte\\Lerntoolbox';
-const cmd = `tar -a -c -f "${targetZip}" --exclude="lerntoolbox/.git" --exclude="lerntoolbox/.wrangler" --exclude="lerntoolbox/.vscode" lerntoolbox`;
+const cmd = `tar -a -c -f "${targetZip}" --exclude="lerntoolbox/.git" --exclude="lerntoolbox/.wrangler" --exclude=".wrangler" --exclude="lerntoolbox/.vscode" lerntoolbox`;
 
 console.log('Running archive command...');
 execSync(cmd, { cwd: parentDir, stdio: 'inherit' });

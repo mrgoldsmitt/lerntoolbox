@@ -10,6 +10,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="apple-touch-icon" href="icon-192.png">
     <meta name="theme-color" content="#0086cb">
+    <meta name="color-scheme" content="light dark">
 
     <!-- iOS Support -->
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,8 +18,10 @@
     <meta name="apple-mobile-web-app-title" content="Lerntoolbox">
 
     <title>Lerntoolbox</title>
-    <link rel="stylesheet" href="style.css?v=0.12.0">
-    <link rel="stylesheet" href="css/digiboard.css?v=0.12.0">
+    <link rel="stylesheet" href="style.css?v=0.14.0">
+    <link rel="stylesheet" href="css/digiboard.css?v=0.14.0">
+    <link rel="stylesheet" href="css/fastbuzz.css?v=0.14.0">
+    <link rel="stylesheet" href="css/webuntis-theme.css?v=0.14.0">
 
 
 
@@ -42,12 +45,26 @@
 
     <!-- App Header -->
     <header class="app-header">
-        <button class="header-toggle-btn" onclick="toggleSidebar()">
-            <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"
-                stroke-linecap="round" stroke-linejoin="round">
+        <button id="sidebar-toggle-btn" type="button" class="header-toggle-btn" onclick="toggleSidebar()"
+            aria-controls="sidebar" aria-expanded="true" title="Seitenleiste umschalten"
+            aria-label="Seitenleiste umschalten">
+            <svg class="header-toggle-icon-menu" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor"
+                stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="3" y1="12" x2="21" y2="12"></line>
                 <line x1="3" y1="6" x2="21" y2="6"></line>
                 <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+            <svg class="header-toggle-icon-panel-close" viewBox="0 0 24 24" width="22" height="22" stroke="currentColor"
+                stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                <path d="M9 3v18"></path>
+                <path d="m16 15-3-3 3-3"></path>
+            </svg>
+            <svg class="header-toggle-icon-panel-open" viewBox="0 0 24 24" width="22" height="22" stroke="currentColor"
+                stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                <path d="M9 3v18"></path>
+                <path d="m14 9 3 3-3 3"></path>
             </svg>
         </button>
         <div class="header-title-container" style="display: flex; align-items: center; user-select: none;">
@@ -81,8 +98,20 @@
         </button>
     </header>
 
+    <!-- WebUntis Theme Mobile/Tablet Drawer Overlay -->
+    <div id="wut-sidebar-overlay" class="wut-sidebar-overlay" aria-hidden="true"></div>
+
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
+        <button type="button" id="wut-sidebar-close-btn" class="wut-sidebar-close-btn" onclick="closeWebUntisDrawer()"
+            aria-label="Menü schließen">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        </button>
         <!-- Mobile header removed as requested -->
         <!-- Logo area removed as requested -->
 
@@ -90,6 +119,7 @@
             <label class="sidebar-heading">Tools für besseres Lernen</label>
             <div class="nav-container">
                 <button class="nav-btn active" onclick="setMode('launchpad')"
+                    title="Startbildschirm" aria-label="Startbildschirm"
                     style="margin-bottom: 1rem; border: 1px solid var(--primary);">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
@@ -98,11 +128,11 @@
                         <rect x="14" y="14" width="7" height="7"></rect>
                         <rect x="3" y="14" width="7" height="7"></rect>
                     </svg>
-                    Startbildschirm
+                    <span class="nav-label">Startbildschirm</span>
                 </button>
 
                 <div class="nav-category" style="margin-top: 0.5rem;">Lernen</div>
-                <button class="nav-btn" onclick="setMode('mindmap')">
+                <button class="nav-btn" onclick="setMode('mindmap')" title="Mindmap" aria-label="Mindmap">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
                         <path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path>
@@ -112,28 +142,35 @@
                         <path d="M3 12h5"></path>
                         <circle cx="12" cy="12" r="3"></circle>
                     </svg>
-                    Mindmap
+                    <span class="nav-label">Mindmap</span>
                 </button>
-                <button class="nav-btn" onclick="setMode('flashcards')">
+                <button class="nav-btn" onclick="setMode('flashcards')" title="Flashcards" aria-label="Flashcards">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
                         <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
                         <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
                     </svg>
-                    Flashcards
+                    <span class="nav-label">Flashcards</span>
+                </button>
+                <button class="nav-btn beta" onclick="setMode('fastbuzz')" title="Fastbuzz" aria-label="Fastbuzz">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
+                        stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    <span class="nav-label">Fastbuzz</span>
                 </button>
 
 
                 <div class="nav-category" style="margin-top: 2rem;">Organisation</div>
-                <button class="nav-btn" onclick="setMode('kanban')">
+                <button class="nav-btn" onclick="setMode('kanban')" title="Kanban-Board" aria-label="Kanban-Board">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
                         <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2-2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
                         <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
                     </svg>
-                    Kanban-Board
+                    <span class="nav-label">Kanban-Board</span>
                 </button>
-                <button class="nav-btn beta" onclick="setMode('pomodoro')">
+                <button class="nav-btn beta" onclick="setMode('pomodoro')" title="Pomodoro-Timer" aria-label="Pomodoro-Timer">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
                         <circle cx="12" cy="12" r="9"></circle>
@@ -141,11 +178,11 @@
                         <path d="M12 3 C 12 3 10 6 8 6"></path>
                         <path d="M12 3 V 6"></path>
                     </svg>
-                    Pomodoro-Timer
+                    <span class="nav-label">Pomodoro-Timer</span>
                 </button>
 
                 <div class="nav-category" style="margin-top: 2rem;">Support</div>
-                <button class="nav-btn" onclick="setMode('qrcode')" id="last-tool-btn">
+                <button class="nav-btn" onclick="setMode('qrcode')" id="last-tool-btn" title="QR-Code-Generator" aria-label="QR-Code-Generator">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
                         <rect x="3" y="3" width="7" height="7"></rect>
@@ -153,27 +190,27 @@
                         <rect x="14" y="14" width="7" height="7"></rect>
                         <path d="M3 14h7v7H3z"></path>
                     </svg>
-                    QR-Code-Generator
+                    <span class="nav-label">QR-Code-Generator</span>
                 </button>
-                <button class="nav-btn beta" onclick="setMode('digiboard')">
+                <button class="nav-btn beta" onclick="setMode('digiboard')" title="DigiBoard" aria-label="DigiBoard">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
                         <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
                         <line x1="8" y1="21" x2="16" y2="21"></line>
                         <line x1="12" y1="17" x2="12" y2="21"></line>
                     </svg>
-                    DigiBoard
+                    <span class="nav-label">DigiBoard</span>
                 </button>
-                <button class="nav-btn" onclick="setMode('prompt')">
+                <button class="nav-btn" onclick="setMode('prompt')" title="KI-Prompt-Generator" aria-label="KI-Prompt-Generator">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
                         <path
                             d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z">
                         </path>
                     </svg>
-                    KI-Prompt-Generator
+                    <span class="nav-label">KI-Prompt-Generator</span>
                 </button>
-                <button class="nav-btn beta" onclick="setMode('entschuldigungen')">
+                <button class="nav-btn beta" onclick="setMode('entschuldigungen')" title="Entschuldigungen" aria-label="Entschuldigungen">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"
                         stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; flex-shrink: 0;">
                         <path d="M17 12V5a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v7"></path>
@@ -184,7 +221,7 @@
                         <circle cx="7" cy="19" r="2"></circle>
                         <path d="M12 3v2"></path>
                     </svg>
-                    Entschuldigungen
+                    <span class="nav-label">Entschuldigungen</span>
                 </button>
         </div>
         </div>
@@ -201,7 +238,7 @@
                         <!-- Icon injected by JS -->
                     </span>
                 </button>
-                <div style="width: 1px; height: 1.2rem; background: var(--card-border);"></div>
+                <div class="sidebar-settings-divider" style="width: 1px; height: 1.2rem; background: var(--card-border);"></div>
                 <div id="sidebar-autosave-container"
                     style="display: flex; align-items: center; gap: 0.4rem; color: var(--text-main);">
                     <span style="font-size: 0.75rem; opacity: 0.8; white-space: nowrap;">Auto-Save</span>
@@ -214,8 +251,8 @@
             </div>
         </div>
 
-        <div style="margin-top: 2rem; color: var(--text-muted); font-size: 0.8rem; text-align: left;">
-            <p>&copy; 2026 mrgoldsmitt <span style="font-size: 0.85em; opacity: 0.7; margin-left: 4px;">v.0.12.0</span>
+        <div class="sidebar-footer-meta" style="margin-top: 2rem; color: var(--text-muted); font-size: 0.8rem; text-align: left;">
+            <p>&copy; 2026 mrgoldsmitt <span style="font-size: 0.85em; opacity: 0.7; margin-left: 4px;">v.0.14.0</span>
             </p>
             <div style="font-size: 0.75rem; margin-bottom: 0.4rem;">
                 <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.de" target="_blank" rel="noopener noreferrer" style="color: var(--text-muted); text-decoration: underline;" title="Creative Commons Namensnennung - Nicht-kommerziell 4.0 International">CC BY-NC 4.0 Lizenz</a>
@@ -247,7 +284,6 @@
         </div>
         <!-- Spacer to push content up if needed -->
         <div style="height: 20px;"></div>
-        </div>
 
 
     </aside>
@@ -540,7 +576,7 @@
                         </svg>
                         <h2 class="launchpad-card-title">Lernen</h2>
                     </div>
-                    <p class="launchpad-card-text">Mindmaps erstellen, Flashcards anlegen.</p>
+                    <p class="launchpad-card-text">Mindmaps erstellen, Flashcards anlegen, Live-Quizze mit Fastbuzz spielen.</p>
                     <button class="launchpad-button" onclick="toggleLaunchpadList('list-lernen')">
                         Tools anzeigen
                         <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2"
@@ -552,6 +588,7 @@
                     <ul id="list-lernen" class="launchpad-tool-list" style="display: none;">
                         <li><a href="#" onclick="setMode('mindmap'); return false;">Mindmap</a></li>
                         <li><a href="#" onclick="setMode('flashcards'); return false;">Flashcards</a></li>
+                        <li><a href="#" onclick="setMode('fastbuzz'); return false;">Fastbuzz (Live-Quiz)</a></li>
                     </ul>
                 </div>
 
@@ -1287,6 +1324,121 @@
             </div>
         </section>
 
+        <!-- Fastbuzz Section -->
+        <section id="fastbuzz-section" class="section">
+            <div id="fastbuzz-app-root"></div>
+            <div id="fastbuzz-drop-overlay" class="fb-drop-overlay">
+                Datei zum Importieren hier ablegen (.fastbuzz.json / .csv)
+            </div>
+
+            <!-- Native <dialog> Modals -->
+            <dialog id="fastbuzz-preview-dialog" class="fb-dialog" closedby="any" aria-labelledby="fb-preview-dialog-heading">
+                <div class="fb-dialog-header">
+                    <h1 id="fb-preview-dialog-heading">Quiz-Vorschau</h1>
+                    <form method="dialog">
+                        <button class="btn-secondary" value="close" aria-label="Vorschau schließen">×</button>
+                    </form>
+                </div>
+                <div id="fb-preview-body"></div>
+            </dialog>
+
+            <dialog id="fastbuzz-host-settings-dialog" class="fb-dialog fb-dialog-sm" aria-labelledby="fb-host-settings-heading">
+                <div class="fb-dialog-header">
+                    <h1 id="fb-host-settings-heading">Live-Session starten</h1>
+                    <form method="dialog">
+                        <button class="btn-secondary" value="cancel" aria-label="Schließen">×</button>
+                    </form>
+                </div>
+                <p class="fb-muted" style="margin-bottom: 0.75rem;">Quiz: <strong id="fb-settings-quiz-name"></strong></p>
+                <form method="dialog">
+                    <div class="fb-settings-list">
+                        <label class="fb-setting-row">
+                            <span>Fragen zufällig mischen</span>
+                            <input type="checkbox" id="fb-set-shuffle-q">
+                        </label>
+                        <label class="fb-setting-row">
+                            <span>Antworten zufällig mischen</span>
+                            <input type="checkbox" id="fb-set-shuffle-a">
+                        </label>
+                        <label class="fb-setting-row">
+                            <span>Antworttexte auch auf Spielergeräten anzeigen</span>
+                            <input type="checkbox" id="fb-set-show-text" checked>
+                        </label>
+                        <label class="fb-setting-row">
+                            <span>Zufällige Tiernamen vergeben (kein Freitext-Name)</span>
+                            <input type="checkbox" id="fb-set-nickgen">
+                        </label>
+                        <label class="fb-setting-row">
+                            <span>Spätes Beitreten während des Spiels erlauben</span>
+                            <input type="checkbox" id="fb-set-latejoin" checked>
+                        </label>
+                        <label class="fb-setting-row">
+                            <span>3-Sekunden-Fragen-Intro überspringen</span>
+                            <input type="checkbox" id="fb-set-skip-intro">
+                        </label>
+                    </div>
+                    <div class="fb-dialog-actions">
+                        <button class="btn-secondary" value="cancel">Abbrechen</button>
+                        <button class="btn-primary fb-btn-ic" value="start" autofocus>
+                            <svg class="fb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                            <span>Raum öffnen</span>
+                        </button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="fastbuzz-import-dialog" class="fb-dialog fb-dialog-sm" aria-labelledby="fb-import-dialog-heading">
+                <div class="fb-dialog-header">
+                    <h1 id="fb-import-dialog-heading">Fastbuzz importieren</h1>
+                    <form method="dialog">
+                        <button class="btn-secondary" value="cancel" aria-label="Schließen">×</button>
+                    </form>
+                </div>
+                <p class="fb-muted" style="margin-bottom: 0.75rem;">Importiere eine <code>.fastbuzz.json</code>, <code>.json</code> oder <code>.csv</code>-Datei (oder ziehe sie einfach ins Fenster).</p>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+                    <label class="btn-primary fb-btn-ic fb-upload-label" style="color: #fff !important;">
+                        <svg class="fb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                        <span>Datei auswählen</span>
+                        <input type="file" id="fb-import-file-input" accept=".json,.csv,.txt" style="display: none;">
+                    </label>
+                    <button type="button" class="btn-secondary fb-btn-ic" id="fb-download-csv-tpl-btn">
+                        <svg class="fb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></svg>
+                        <span>CSV-Vorlage</span>
+                    </button>
+                </div>
+                <label for="fb-import-paste" style="display: block; font-size: 0.82rem; margin-bottom: 0.25rem; color: var(--text-muted);">Oder JSON / CSV direkt einfügen:</label>
+                <textarea id="fb-import-paste" class="form-input" rows="5" placeholder='{"title":"Mein Quiz","questions":[...]}' autofocus></textarea>
+                <div class="fb-dialog-actions">
+                    <form method="dialog">
+                        <button class="btn-secondary" value="cancel">Abbrechen</button>
+                    </form>
+                    <button type="button" class="btn-primary" id="fb-import-paste-btn">Importieren</button>
+                </div>
+            </dialog>
+
+            <dialog id="fastbuzz-qr-dialog" class="fb-dialog fb-dialog-sm" closedby="any" aria-labelledby="fb-qr-dialog-heading">
+                <div class="fb-dialog-header">
+                    <h1 id="fb-qr-dialog-heading">Mitspielen per QR-Code</h1>
+                    <form method="dialog">
+                        <button class="btn-secondary" value="close" aria-label="Schließen">×</button>
+                    </form>
+                </div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 1rem;">
+                    <div id="fb-qr-dialog-mount" style="background: #ffffff; padding: 1rem; border-radius: 0.85rem;"></div>
+                    <div style="font-size: 1.8rem; font-weight: 900; letter-spacing: 0.1em;" id="fb-qr-dialog-pin"></div>
+                </div>
+            </dialog>
+
+            <dialog id="fastbuzz-confirm-dialog" class="fb-dialog fb-dialog-sm" aria-labelledby="fb-confirm-title">
+                <h1 id="fb-confirm-title" style="font-size: 1.15rem; margin-bottom: 0.5rem;">Bestätigen</h1>
+                <p id="fb-confirm-text" class="fb-muted"></p>
+                <form method="dialog" class="fb-dialog-actions">
+                    <button class="btn-secondary" value="cancel" autofocus>Abbrechen</button>
+                    <button class="btn-primary fb-danger-btn" value="confirm">Bestätigen</button>
+                </form>
+            </dialog>
+        </section>
+
         <!-- Entschuldigungen Section -->
         <section id="entschuldigungen-section" class="section">
             <div class="card" style="max-width: 800px; margin: 0 auto; position: relative;">
@@ -1986,7 +2138,56 @@
             <div class="card"
                 style="background: var(--card-bg); padding: 1.5rem; border-radius: 1rem; border: 1px solid var(--card-border); max-height: 70vh; overflow-y: auto;">
 
-                <h3 style="color: var(--primary); margin-top: 0;">Version 0.12.0 (Aktuell)</h3>
+                <h3 style="color: var(--primary); margin-top: 0;">Version 0.14.0 (Aktuell)</h3>
+                <ul
+                    style="margin-bottom: 1.5rem; list-style-type: disc; margin-left: 1.5rem; color: var(--text-muted);">
+                    <li><strong>Neues Design-Theme „WebUntis-Stil“:</strong> Zusätzliches 5. Theme (<code>css/webuntis-theme.css</code>, <code>js/webuntis-drawer.js</code>) mit der kompletten Farbpalette (<code>#00255e</code>, <code>#0086cb</code>, <code>#f8fafc</code>), Typografie, Karten-/Button-Optik und dem responsiven Sidebar-Verhalten der WebUntis-Toolbox – bei Beibehaltung des ursprünglichen Lerntoolbox-Logos.</li>
+                    <li><strong>Kollabierbare Icon-Leiste &amp; Edge-Swipe-Drawer:</strong> Auf Desktop-Geräten (<code>&ge; 1024px</code>) wechselt die 250px-Sidebar beim Einklappen in eine kompakte 66px-Icon-Leiste mit Panel-Toggle-Icons; auf Mobilgeräten und Tablets (<code>&lt; 1024px</code>) öffnet die Sidebar als Overlay-Drawer mit 1:1 Wischgeste vom linken Rand, abgedunkeltem Backdrop, Escape-Taste und Fokus-Rückführung.</li>
+                    <li><strong>Vollständige Werkzeug-Kompatibilität &amp; PWA-Cache:</strong> Alle Werkzeuge (inkl. DigiBoard und Fastbuzz) unterstützen das neue Theme nahtlos. Service-Worker-Cache auf <code>lerntoolbox-v35</code> aktualisiert.</li>
+                </ul>
+
+                <h3>Version 0.13.4</h3>
+                <ul
+                    style="margin-bottom: 1.5rem; list-style-type: disc; margin-left: 1.5rem; color: var(--text-muted);">
+                    <li><strong>Design-Feinschliff (Zeilenausrichtung in Fastbuzz):</strong> Ausrichtung der Fastbuzz-Kopfzeile, Speicher-/Session-Banner sowie Erklärungs- und Hinweisboxen korrigiert, sodass SVG-Icons, fette Labels und nachfolgender Fließtext sauber auf einer gemeinsamen Zeile sitzen.</li>
+                    <li><strong>PWA Service Worker:</strong> Cache auf <code>lerntoolbox-v34</code> aktualisiert.</li>
+                </ul>
+
+                <h3>Version 0.13.3</h3>
+                <ul
+                    style="margin-bottom: 1.5rem; list-style-type: disc; margin-left: 1.5rem; color: var(--text-muted);">
+                    <li><strong>Eigenständiges Fastbuzz Keycap-Kartendesign:</strong> Die bisherigen vollflächigen Primärfarben-Blöcke mit geometrischen Symbolen wurden durch ein modernes, klares und eigenständiges Surface-Card-System mit markanten Buchstaben-Keycaps (<code>A</code>, <code>B</code>, <code>C</code>, <code>D</code>) bzw. semantischen Check/X-SVG-Badges für Wahr/Falsch-Fragen abgelöst — abgestimmt auf alle 4 Lerntoolbox-Themes mit WCAG-AA-Kontrast und Forced-Colors-Unterstützung.</li>
+                    <li><strong>Horizontale Live-Auswertung &amp; Tastaturkürzel:</strong> Das Auswertungsdiagramm am Host nutzt nun übersichtliche horizontale Fortschrittsbalken mit Prozent- und Stimmenanzahl sowie klarer Richtig-Markierung. Mitspieler können per Touch sowie über die Tasten <code>A–D</code>, <code>1–4</code> und <code>W/F</code> antworten.</li>
+                    <li><strong>PWA Service Worker:</strong> Cache auf <code>lerntoolbox-v33</code> aktualisiert.</li>
+                </ul>
+
+                <h3>Version 0.13.2</h3>
+                <ul
+                    style="margin-bottom: 1.5rem; list-style-type: disc; margin-left: 1.5rem; color: var(--text-muted);">
+                    <li><strong>Modernes SVG-Icon-System für Fastbuzz:</strong> Alle Emojis und Symbolzeichen in Navigation, Karten, Editor, Lobby, Live-Antwortfeldern, Siegerehrung und Dialogen durch ein einheitliches, gestochen scharfes SVG-Sprite-System (<code>FastbuzzIcons.js</code>) inklusive 12 wählbarer Spieler-Icon-Avatare ersetzt.</li>
+                    <li><strong>Mobile-First Redesign:</strong> Komplette Überarbeitung von <code>css/fastbuzz.css</code> und der Editor-Ansicht im Mobile-First-Ansatz (horizontale scrollbare Fragenleiste, einklappbare Quiz-Einstellungen, Subgrid-Kartenausrichtung, logische CSS-Properties, 44px+ Touch-Ziele, Safe-Area-Support und verbesserte WCAG-Kontraste über alle 4 Themes).</li>
+                    <li><strong>PWA Service Worker:</strong> Cache auf <code>lerntoolbox-v32</code> aktualisiert.</li>
+                </ul>
+
+                <h3>Version 0.13.1</h3>
+                <ul
+                    style="margin-bottom: 1.5rem; list-style-type: disc; margin-left: 1.5rem; color: var(--text-muted);">
+                    <li><strong>Neu: Fastbuzz MCP-Integration (KI-Steuerung):</strong> Der Lerntoolbox MCP-Server (<code>mcp-server/</code>) unterstützt ab sofort auch Fastbuzz mit 11 neuen Tools (<code>fastbuzz_list_quizzes</code>, <code>fastbuzz_get_quiz</code>, <code>fastbuzz_create_quiz</code>, <code>fastbuzz_update_quiz</code>, <code>fastbuzz_add_questions</code>, <code>fastbuzz_edit_question</code>, <code>fastbuzz_delete_question</code>, <code>fastbuzz_set_visibility</code>, <code>fastbuzz_delete_quiz</code>, <code>fastbuzz_search_catalog</code>, <code>fastbuzz_clone_from_catalog</code>), sodass komplette Quizze direkt per KI erstellt, bearbeitet und veröffentlicht werden können.</li>
+                    <li><strong>API-Token-Scopes:</strong> Neu generierte API-Tokens erhalten standardmäßig Lese- und Schreibrechte für Kanban und Fastbuzz (<code>kanban:read,kanban:write,fastbuzz:read,fastbuzz:write</code>).</li>
+                    <li><strong>PWA Service Worker:</strong> Cache auf <code>lerntoolbox-v31</code> aktualisiert.</li>
+                </ul>
+
+                <h3>Version 0.13.0</h3>
+                <ul
+                    style="margin-bottom: 1.5rem; list-style-type: disc; margin-left: 1.5rem; color: var(--text-muted);">
+                    <li><strong>Neu: Fastbuzz (Live-Quiz im Kahoot-Stil):</strong> Erstelle eigene Multiple-Choice-, Mehrfachauswahl-, Wahr/Falsch- und Umfrage-Quizze mit optionalen Bildern, Zeitlimits, Punktemodi (Standard, Doppelt, Ohne Punkte) und Erklärungen.</li>
+                    <li><strong>Echtzeit-Multiplayer via Cloudflare Durable Objects &amp; WebSockets:</strong> Sofortige, stabile Verbindung zwischen Host und Mitspielern mit 6-stelligem Spiel-PIN, Direkt-Link, QR-Code (vergrößerbar für Beamer), Antwort-Streaks, Live-Balkenauswertung, Siegerehrung und CSV-Ergebnisexport.</li>
+                    <li><strong>Lokal, Konto &amp; Öffentlicher Katalog:</strong> Nicht angemeldete Nutzer speichern alle Fastbuzzes automatisch im Browser (<code>localStorage</code>). Angemeldete Nutzer speichern in ihrem Konto, stellen Quizze <strong>Privat</strong> oder <strong>Öffentlich</strong> und übertragen lokale Quizze per Klick in die Cloud. Öffentliche Fastbuzzes lassen sich im Katalog suchen, direkt hosten oder in den eigenen Space kopieren und anpassen.</li>
+                    <li><strong>Import &amp; Export:</strong> Vollständiger Export und Import als <code>.fastbuzz.json</code> (Einzelquiz &amp; Sammlung) und <code>.csv</code> (inklusive CSV-Vorlage und Drag-and-Drop) sowie direkte Übernahme aus Flashcards.</li>
+                    <li><strong>PWA Service Worker:</strong> Cache auf <code>lerntoolbox-v30</code> aktualisiert (inkl. Network-First für Fastbuzz).</li>
+                </ul>
+
+                <h3>Version 0.12.0</h3>
                 <ul
                     style="margin-bottom: 1.5rem; list-style-type: disc; margin-left: 1.5rem; color: var(--text-muted);">
                     <li><strong>Fix &amp; Status-Upgrade DigiBoard (Alpha → Beta):</strong> Das DigiBoard lädt nun wieder zuverlässig alle Werkzeuge (Zufallsname, Würfel, Zeichnen, Textnotiz, Arbeitssymbol, Ampel, Timer/Stoppuhr, Uhr) und trägt in der Seitenleiste ab sofort den Beta-Status (Orange/Gelb).</li>
@@ -2850,20 +3051,30 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="js/qrcode.min.js"></script>
     <script src="js/qrcode_tool.js"></script>
-    <script src="script.js?v=0.12.0"></script>
+    <script src="script.js?v=0.14.0"></script>
+    <script src="js/webuntis-drawer.js?v=0.14.0"></script>
 
     <!-- DigiBoard Scripts (Non-Module for file:// support) -->
-    <script src="js/digiboard/widgets/BaseWidget.js?v=0.12.0"></script>
-    <script src="js/digiboard/widgets/RandomNameWidget.js?v=0.12.0"></script>
-    <script src="js/digiboard/widgets/DiceWidget.js?v=0.12.0"></script>
-    <script src="js/digiboard/widgets/DrawingWidget.js?v=0.12.0"></script>
-    <script src="js/digiboard/widgets/TextWidget.js?v=0.12.0"></script>
-    <script src="js/digiboard/widgets/SymbolWidget.js?v=0.12.0"></script>
-    <script src="js/digiboard/widgets/TrafficLightWidget.js?v=0.12.0"></script>
-    <script src="js/digiboard/widgets/TimerWidget.js?v=0.12.0"></script>
-    <script src="js/digiboard/widgets/ClockWidget.js?v=0.12.0"></script>
-    <script src="js/digiboard/WidgetManager.js?v=0.12.0"></script>
-    <script src="js/digiboard/Digiboard.js?v=0.12.0"></script>
+    <script src="js/digiboard/widgets/BaseWidget.js?v=0.14.0"></script>
+    <script src="js/digiboard/widgets/RandomNameWidget.js?v=0.14.0"></script>
+    <script src="js/digiboard/widgets/DiceWidget.js?v=0.14.0"></script>
+    <script src="js/digiboard/widgets/DrawingWidget.js?v=0.14.0"></script>
+    <script src="js/digiboard/widgets/TextWidget.js?v=0.14.0"></script>
+    <script src="js/digiboard/widgets/SymbolWidget.js?v=0.14.0"></script>
+    <script src="js/digiboard/widgets/TrafficLightWidget.js?v=0.14.0"></script>
+    <script src="js/digiboard/widgets/TimerWidget.js?v=0.14.0"></script>
+    <script src="js/digiboard/widgets/ClockWidget.js?v=0.14.0"></script>
+    <script src="js/digiboard/WidgetManager.js?v=0.14.0"></script>
+    <script src="js/digiboard/Digiboard.js?v=0.14.0"></script>
+
+    <!-- Fastbuzz Scripts -->
+    <script src="js/fastbuzz/FastbuzzIcons.js?v=0.14.0"></script>
+    <script src="js/fastbuzz/FastbuzzStore.js?v=0.14.0"></script>
+    <script src="js/fastbuzz/FastbuzzAudio.js?v=0.14.0"></script>
+    <script src="js/fastbuzz/FastbuzzRealtime.js?v=0.14.0"></script>
+    <script src="js/fastbuzz/FastbuzzHost.js?v=0.14.0"></script>
+    <script src="js/fastbuzz/FastbuzzPlayer.js?v=0.14.0"></script>
+    <script src="js/fastbuzz/FastbuzzApp.js?v=0.14.0"></script>
     <!-- Auth / Login Modal -->
     <div id="login-modal" class="modal-overlay" style="display: none;">
         <div class="modal-content" style="max-width: 400px;">
@@ -2983,7 +3194,7 @@
         </div>
     </div>
 
-    <script src="js/cloud-sync.js?v=0.12.0"></script>
+    <script src="js/cloud-sync.js?v=0.14.0"></script>
 </body>
 
 </html>

@@ -29,6 +29,9 @@ if [ "$1" == "--migrate-db" ] || [ "$1" == "-m" ]; then
     echo "✅ Database migration complete."
 fi
 
+echo "⚡ Deploying Fastbuzz Realtime Durable Objects Worker..."
+$WRANGLER_CMD deploy --config workers/fastbuzz-realtime/wrangler.toml
+
 echo "🌐 Deploying to Cloudflare Pages ($PROJECT_NAME)..."
 $WRANGLER_CMD pages deploy . --project-name "$PROJECT_NAME"
 

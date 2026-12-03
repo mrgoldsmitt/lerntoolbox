@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lerntoolbox-v29';
+const CACHE_NAME = 'lerntoolbox-v35';
 
 // CRITICAL: These MUST exist for the app to run. Install will fail if these fail.
 const ASSETS_CRITICAL = [
@@ -6,11 +6,21 @@ const ASSETS_CRITICAL = [
   './index.html',
   './style.css',
   './css/digiboard.css',
+  './css/fastbuzz.css',
+  './css/webuntis-theme.css',
   './script.js',
+  './js/webuntis-drawer.js',
   './js/cloud-sync.js',
   './js/digiboard/Digiboard.js',
   './js/digiboard/WidgetManager.js',
   './js/digiboard/widgets/BaseWidget.js',
+  './js/fastbuzz/FastbuzzIcons.js',
+  './js/fastbuzz/FastbuzzStore.js',
+  './js/fastbuzz/FastbuzzAudio.js',
+  './js/fastbuzz/FastbuzzRealtime.js',
+  './js/fastbuzz/FastbuzzHost.js',
+  './js/fastbuzz/FastbuzzPlayer.js',
+  './js/fastbuzz/FastbuzzApp.js',
   './manifest.json',
   './offline.html'
 ];
@@ -162,10 +172,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Core Code (script.js, style.css, digiboard) - Network First to ensure immediate updates
+  // Core Code (script.js, style.css, digiboard, fastbuzz, webuntis-theme/drawer) - Network First to ensure immediate updates
   const isCoreAsset = event.request.url.includes('script.js')
     || event.request.url.includes('style.css')
-    || event.request.url.includes('digiboard');
+    || event.request.url.includes('webuntis-theme.css')
+    || event.request.url.includes('webuntis-drawer.js')
+    || event.request.url.includes('digiboard')
+    || event.request.url.includes('fastbuzz');
   if (isCoreAsset) {
     event.respondWith(
       (async () => {

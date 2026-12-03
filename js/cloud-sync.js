@@ -424,6 +424,9 @@ updateAuthUI = function(isLoggedIn) {
     if (isLoggedIn) {
         fetchAllCloudProjects(true);
     }
+    if (window.fastbuzzApp && typeof window.fastbuzzApp.onAuthChanged === 'function') {
+        window.fastbuzzApp.onAuthChanged(isLoggedIn, currentUser);
+    }
 };
 
 async function handleCloudProjectSelect(toolName, projectId) {

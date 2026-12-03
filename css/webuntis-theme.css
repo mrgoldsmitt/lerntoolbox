@@ -1,0 +1,808 @@
+/* ============================================================================
+   WebUntis-Stil Theme for Lerntoolbox
+   Reproduces the WebUntis Toolbox color palette, typography, cards/controls,
+   and responsive sidebar/drawer behavior while keeping the original Lerntoolbox logo.
+   ============================================================================ */
+
+/* 1. Default-hidden WebUntis-only DOM elements in classic themes */
+.wut-sidebar-overlay,
+.wut-sidebar-close-btn,
+.header-toggle-icon-panel-close,
+.header-toggle-icon-panel-open {
+  display: none;
+}
+
+/* 2. Viewport-wide color-scheme & WebUntis tokens */
+html[data-theme="light"],
+html[data-theme="gray"],
+html[data-theme="webuntis"] {
+  color-scheme: light;
+}
+
+html[data-theme="dark"],
+html[data-theme="dark-gray"] {
+  color-scheme: dark;
+}
+
+html[data-theme="webuntis"] {
+  background-color: #f8fafc;
+  accent-color: #0086cb;
+}
+
+body.webuntis-mode,
+body[data-theme="webuntis"] {
+  --bg-color: #f8fafc;
+  --text-main: #00255e;
+  --text-muted: #64748b;
+  --primary: #0086cb;
+  --secondary: #10b981;
+  --card-bg: #ffffff;
+  --card-border: #e2e8f0;
+  --glass-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
+  --icon-color: #00255e;
+  --heading-color: #00255e;
+
+  --wut-primary: #00255e;
+  --wut-primary-hover: #001a43;
+  --wut-secondary: #0086cb;
+  --wut-secondary-hover: #0072ad;
+  --wut-surface: #f8fafc;
+  --wut-border: #e2e8f0;
+  --wut-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --wut-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --wut-shadow-lg: 0 12px 24px -4px rgba(0, 37, 94, 0.12), 0 4px 8px -2px rgba(0, 37, 94, 0.06);
+
+  font-family: 'Calibri', system-ui, -apple-system, sans-serif;
+  background-color: var(--wut-surface);
+  color: var(--wut-primary);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 3. Header */
+body.webuntis-mode .app-header {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: var(--wut-shadow-sm);
+}
+
+body.webuntis-mode .header-title-container svg,
+body.webuntis-mode .header-title {
+  color: #00255e;
+}
+
+body.webuntis-mode #header-subtitle {
+  color: #64748b !important;
+}
+
+body.webuntis-mode .header-toggle-btn {
+  color: #00255e;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  transition: background-color 0.2s ease;
+}
+
+body.webuntis-mode .header-toggle-btn:hover {
+  background: rgba(0, 37, 94, 0.06);
+}
+
+body.webuntis-mode .header-toggle-btn:focus-visible {
+  outline: 2px solid #0086cb;
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  body.webuntis-mode #sidebar-toggle-btn .header-toggle-icon-menu {
+    display: none;
+  }
+
+  body.webuntis-mode:not(.sidebar-collapsed) #sidebar-toggle-btn .header-toggle-icon-panel-close {
+    display: block;
+  }
+
+  body.webuntis-mode.sidebar-collapsed #sidebar-toggle-btn .header-toggle-icon-panel-open {
+    display: block;
+  }
+}
+
+/* 4. Sidebar Overlay & Mobile/Tablet/Desktop Sidebar Behavior */
+body.webuntis-mode .wut-sidebar-overlay {
+  display: block;
+  --drawer-backdrop: 0;
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 1150;
+  opacity: var(--drawer-backdrop);
+  visibility: hidden;
+  pointer-events: none;
+  touch-action: none;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+body.webuntis-mode .wut-sidebar-overlay.open {
+  --drawer-backdrop: 1;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+body.webuntis-mode .wut-sidebar-overlay.is-dragging,
+body.webuntis-mode .wut-sidebar-overlay.is-snapping {
+  visibility: visible;
+  will-change: opacity;
+}
+
+body.webuntis-mode .wut-sidebar-overlay.is-dragging {
+  pointer-events: auto;
+}
+
+body.webuntis-mode .wut-sidebar-close-btn {
+  display: flex;
+  position: absolute;
+  top: 0.5rem;
+  left: 0.75rem;
+  background: none;
+  border: none;
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  transition: background-color 0.2s;
+  z-index: 10;
+}
+
+body.webuntis-mode .wut-sidebar-close-btn:active {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+body.webuntis-mode .wut-sidebar-close-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Mobile (< 768px) Side Panel Drawer */
+body.webuntis-mode .sidebar {
+  background: #0086cb;
+  color: #ffffff;
+  width: 85%;
+  max-width: 320px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  height: 100%;
+  height: 100dvh;
+  padding: 4rem 1.25rem max(1.25rem, env(safe-area-inset-bottom, 0px));
+  gap: 1.25rem;
+  border-right: none;
+  border-radius: 0 16px 16px 0;
+  box-shadow: none;
+  z-index: 1200;
+  transform: translateX(-100%);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+  opacity: 1;
+  pointer-events: none;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.webuntis-mode .sidebar.open {
+  left: 0;
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+}
+
+body.webuntis-mode .sidebar.is-dragging,
+body.webuntis-mode .sidebar.is-snapping {
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+  will-change: transform;
+}
+
+body.webuntis-mode .sidebar.is-dragging {
+  pointer-events: auto;
+}
+
+/* Tablet (768px - 1023.98px): Keep slide-over drawer behavior like WebUntis Toolbox */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  body.webuntis-mode .sidebar {
+    width: 280px;
+    max-width: 280px;
+    top: 60px;
+    height: calc(100vh - 60px);
+    height: calc(100dvh - 60px);
+    padding: 1.5rem 1.25rem 2rem;
+    border-radius: 0 16px 16px 0;
+    transform: translateX(-100%);
+  }
+
+  body.webuntis-mode .sidebar.open {
+    transform: translateX(0);
+  }
+
+  body.webuntis-mode .wut-sidebar-close-btn {
+    display: none;
+  }
+
+  body.webuntis-mode .main-content {
+    margin-left: 0 !important;
+  }
+}
+
+/* Desktop (>= 1024px): Persistent 250px sidebar collapsing to 66px icon rail */
+@media (min-width: 1024px) {
+  body.webuntis-mode .wut-sidebar-overlay {
+    display: none !important;
+  }
+
+  body.webuntis-mode .wut-sidebar-close-btn {
+    display: none !important;
+  }
+
+  body.webuntis-mode .sidebar {
+    position: fixed;
+    top: 60px;
+    left: 0;
+    bottom: 0;
+    height: calc(100vh - 60px);
+    height: calc(100dvh - 60px);
+    width: 250px;
+    max-width: none;
+    border-radius: 0;
+    padding: 1.25rem 1rem 1rem;
+    gap: 1rem;
+    transform: translateX(0) !important;
+    opacity: 1 !important;
+    pointer-events: auto;
+    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+    overflow-y: auto;
+    overflow-x: hidden;
+    transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+  }
+
+  /* Legacy WebKit/Blink fallback for scrollbar-color */
+  @supports not (scrollbar-color: auto) {
+    body.webuntis-mode .sidebar {
+      scrollbar-width: auto;
+    }
+
+    body.webuntis-mode .sidebar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    body.webuntis-mode .sidebar::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.35);
+      border-radius: 3px;
+    }
+
+    body.webuntis-mode .sidebar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  }
+
+  body.webuntis-mode .main-content {
+    margin-left: 250px;
+    transition: margin-left 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  body.webuntis-mode.sidebar-collapsed .sidebar {
+    width: 66px;
+    transform: translateX(0) !important;
+    padding: 0.85rem 0.45rem 1rem;
+    gap: 0.75rem;
+  }
+
+  body.webuntis-mode.sidebar-collapsed .main-content {
+    margin-left: 66px;
+  }
+
+  body.webuntis-mode.sidebar-collapsed .sidebar .nav-label,
+  body.webuntis-mode.sidebar-collapsed .sidebar .sidebar-heading,
+  body.webuntis-mode.sidebar-collapsed .sidebar .sidebar-footer-meta,
+  body.webuntis-mode.sidebar-collapsed .sidebar .sidebar-settings-divider,
+  body.webuntis-mode.sidebar-collapsed .sidebar #sidebar-autosave-container {
+    display: none !important;
+  }
+
+  body.webuntis-mode.sidebar-collapsed .sidebar .nav-category {
+    font-size: 0 !important;
+    line-height: 0 !important;
+    height: 1px;
+    padding: 0 !important;
+    margin: 0.65rem 0.35rem !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.3) !important;
+    overflow: hidden;
+  }
+
+  body.webuntis-mode.sidebar-collapsed .sidebar .nav-btn {
+    width: 44px !important;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 !important;
+    margin-inline: auto;
+    justify-content: center !important;
+    border-radius: 10px;
+    gap: 0 !important;
+  }
+
+  body.webuntis-mode.sidebar-collapsed .sidebar .nav-btn svg {
+    margin-right: 0 !important;
+  }
+
+  body.webuntis-mode.sidebar-collapsed .sidebar #sidebar-settings-container {
+    width: 44px;
+    height: 44px;
+    padding: 0 !important;
+    margin-inline: auto;
+    justify-content: center !important;
+    border-radius: 10px;
+    gap: 0 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.webuntis-mode .sidebar,
+  body.webuntis-mode .wut-sidebar-overlay,
+  body.webuntis-mode .main-content {
+    transition: none !important;
+  }
+}
+
+/* Fastbuzz Fullscreen compatibility */
+body.webuntis-mode.fastbuzz-fullscreen .sidebar {
+  display: none !important;
+}
+
+body.webuntis-mode.fastbuzz-fullscreen .main-content {
+  margin-left: 0 !important;
+}
+
+/* 5. Sidebar Internal Styling (Cyan #0086cb + White + Deep Navy #00255e Active) */
+body.webuntis-mode .sidebar-heading {
+  color: #ffffff;
+  font-size: 0.95rem !important;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+body.webuntis-mode .nav-category {
+  color: #ffffff;
+  font-size: 0.92rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0 0 0.45rem 0;
+  margin-top: 1.25rem !important;
+  margin-bottom: 0.55rem;
+}
+
+body.webuntis-mode .nav-btn {
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+body.webuntis-mode .nav-btn:hover:not(.active) {
+  background: rgba(0, 37, 94, 0.16);
+  color: #ffffff;
+}
+
+body.webuntis-mode .nav-btn.active {
+  background: #00255e;
+  color: #ffffff;
+  border-color: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+body.webuntis-mode .nav-btn:focus-visible,
+body.webuntis-mode #sidebar-theme-btn:focus-visible,
+body.webuntis-mode .sidebar-footer-meta a:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+body.webuntis-mode .nav-btn svg {
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+body.webuntis-mode .nav-btn.beta:not(.active) svg {
+  color: #fde047;
+}
+
+body.webuntis-mode .nav-btn.alpha:not(.active) svg {
+  color: #fecaca;
+}
+
+body.webuntis-mode .nav-btn.active svg {
+  color: #ffffff !important;
+}
+
+body.webuntis-mode .nav-btn:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.55);
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+body.webuntis-mode #sidebar-settings-container {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #ffffff !important;
+  border-radius: 8px;
+}
+
+body.webuntis-mode .sidebar-settings-divider {
+  background: rgba(255, 255, 255, 0.3) !important;
+}
+
+body.webuntis-mode #sidebar-theme-btn,
+body.webuntis-mode #sidebar-autosave-container {
+  color: #ffffff !important;
+}
+
+body.webuntis-mode #sidebar-theme-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+}
+
+body.webuntis-mode .sidebar .switch input:checked + .slider {
+  background-color: #00255e;
+}
+
+body.webuntis-mode #sidebar-auth-container > div {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+body.webuntis-mode #sidebar-auth-container span {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+body.webuntis-mode #sidebar-auth-container .btn-secondary {
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+body.webuntis-mode #sidebar-auth-container .btn-secondary:hover {
+  background: rgba(0, 37, 94, 0.2);
+  border-color: #ffffff;
+}
+
+body.webuntis-mode .sidebar-footer-meta {
+  color: rgba(255, 255, 255, 0.85) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  padding-top: 1rem;
+  margin-top: 1rem !important;
+}
+
+body.webuntis-mode .sidebar-footer-meta a {
+  color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+body.webuntis-mode .sidebar-footer-meta a:hover {
+  color: #ffffff !important;
+}
+
+/* 6. Main Content, Typography, Buttons, Cards, Launchpad, Forms & Modals */
+body.webuntis-mode .main-content {
+  background-color: #f8fafc;
+}
+
+body.webuntis-mode h1,
+body.webuntis-mode h2,
+body.webuntis-mode h3,
+body.webuntis-mode h4,
+body.webuntis-mode .launchpad-title,
+body.webuntis-mode .launchpad-card-title {
+  color: #00255e;
+}
+
+body.webuntis-mode .btn-primary {
+  background-color: #00255e;
+  color: #ffffff;
+  border-radius: 8px;
+  transition: background-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+body.webuntis-mode .btn-primary:hover {
+  background-color: #001a43;
+}
+
+@media (min-width: 1024px) {
+  body.webuntis-mode .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--wut-shadow-md);
+  }
+
+  body.webuntis-mode .btn-primary:active {
+    transform: translateY(0);
+  }
+}
+
+body.webuntis-mode .btn-secondary {
+  background-color: #ffffff;
+  color: #00255e;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+body.webuntis-mode .btn-secondary:hover {
+  background-color: #f1f5f9;
+  border-color: #0086cb;
+}
+
+body.webuntis-mode .theme-btn:hover {
+  background: rgba(0, 37, 94, 0.06);
+}
+
+/* Launchpad (reproducing WebUntis LandingPageView) */
+body.webuntis-mode .launchpad-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+body.webuntis-mode .launchpad-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--wut-shadow-lg);
+}
+
+body.webuntis-mode .launchpad-icon {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 12px;
+  background-color: rgba(0, 134, 203, 0.08);
+  color: #0086cb;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+body.webuntis-mode .launchpad-card:hover .launchpad-icon {
+  background-color: rgba(0, 134, 203, 0.12);
+  color: #00255e;
+}
+
+body.webuntis-mode .launchpad-button {
+  color: #0086cb;
+  border-top-color: #e2e8f0;
+}
+
+body.webuntis-mode .launchpad-button:hover {
+  color: #00255e;
+}
+
+body.webuntis-mode .launchpad-tool-list {
+  border-top-color: #e2e8f0;
+}
+
+body.webuntis-mode .launchpad-tool-list li a:hover {
+  background-color: #f1f5f9;
+  color: #00255e;
+}
+
+body.webuntis-mode .launchpad-footer {
+  background: #ffffff;
+  border-top-color: #e2e8f0;
+}
+
+/* Cards, Modals & Menus */
+body.webuntis-mode .card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: var(--wut-shadow-sm);
+}
+
+body.webuntis-mode .context-menu,
+body.webuntis-mode .burger-dropdown,
+body.webuntis-mode .modal-content {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #00255e;
+  box-shadow: var(--wut-shadow-lg);
+}
+
+body.webuntis-mode .menu-item:hover {
+  background: #f1f5f9;
+}
+
+body.webuntis-mode .menu-separator {
+  background: #e2e8f0;
+}
+
+/* Forms & Inputs */
+body.webuntis-mode .form-select,
+body.webuntis-mode .form-input,
+body.webuntis-mode .form-textarea {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #00255e;
+  border-radius: 8px;
+}
+
+body.webuntis-mode .form-select:focus,
+body.webuntis-mode .form-input:focus,
+body.webuntis-mode .form-textarea:focus {
+  background: #ffffff;
+  border-color: #0086cb;
+  box-shadow: 0 0 0 3px rgba(0, 134, 203, 0.18);
+}
+
+body.webuntis-mode .form-input[readonly],
+body.webuntis-mode .form-input[readonly]:focus {
+  background: #f1f5f9;
+  color: #64748b;
+  border-color: #e2e8f0;
+  box-shadow: none;
+}
+
+body.webuntis-mode .form-select option {
+  background-color: #ffffff;
+  color: #00255e;
+}
+
+body.webuntis-mode .cloud-auth-required select,
+body.webuntis-mode select.cloud-dropdown {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #00255e;
+}
+
+/* 7. Sub-Tools: Mindmap, Kanban, Flashcards, Prompt, Entschuldigungen */
+body.webuntis-mode #mindmap-grid-overlay {
+  background-image: radial-gradient(rgba(0, 134, 203, 0.2) 1px, transparent 1px);
+}
+
+body.webuntis-mode .mindmap-node {
+  background: #ffffff;
+  border-color: #0086cb;
+  color: #00255e;
+  box-shadow: var(--wut-shadow-sm);
+}
+
+body.webuntis-mode .handle-tl,
+body.webuntis-mode .handle-tr,
+body.webuntis-mode .handle-bl,
+body.webuntis-mode .handle-br {
+  border-color: #0086cb;
+}
+
+body.webuntis-mode .mindmap-node.selected {
+  outline: 3px solid #0086cb !important;
+  box-shadow: 0 0 16px rgba(0, 134, 203, 0.45) !important;
+}
+
+body.webuntis-mode .card-arrow:hover {
+  background: rgba(0, 37, 94, 0.06);
+}
+
+body.webuntis-mode .kanban-column {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: var(--wut-shadow-sm);
+}
+
+body.webuntis-mode .kanban-column.drag-over {
+  background: rgba(0, 134, 203, 0.08);
+  border-color: #0086cb;
+}
+
+body.webuntis-mode .column-count {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+body.webuntis-mode .kanban-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+body.webuntis-mode .kanban-card-placeholder {
+  background: rgba(0, 37, 94, 0.02);
+  border-color: rgba(0, 37, 94, 0.2);
+}
+
+body.webuntis-mode .btn-mode:hover:not(.active) {
+  background: #e2e8f0;
+}
+
+body.webuntis-mode .fc-list-item:hover {
+  background: rgba(0, 37, 94, 0.03);
+}
+
+body.webuntis-mode .preview-box {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+body.webuntis-mode .progress-bar-bg {
+  background: #e2e8f0;
+}
+
+body.webuntis-mode .user-input-highlight {
+  background: rgba(16, 185, 129, 0.12);
+  color: #065f46;
+}
+
+body.webuntis-mode .btn-style {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+body.webuntis-mode .btn-style:hover {
+  background: #f1f5f9;
+}
+
+body.webuntis-mode .btn-style.active {
+  background: rgba(0, 134, 203, 0.1);
+  border-color: #0086cb;
+  color: #00255e;
+}
+
+/* 8. DigiBoard Theme Tokens */
+body.webuntis-mode #digiboard-container,
+body[data-theme="webuntis"] #digiboard-container {
+  --db-toolbar-bg: rgba(255, 255, 255, 0.95);
+  --db-window-bg: #ffffff;
+  --db-header-bg: #f1f5f9;
+  --db-border: #e2e8f0;
+  --db-text: #00255e;
+  --db-text-muted: #64748b;
+  --db-control-bg: #e2e8f0;
+  --db-control-hover: #cbd5e1;
+  --db-input-bg: #f8fafc;
+  --db-popover-bg: #ffffff;
+  --db-shadow: 0 10px 26px rgba(0, 37, 94, 0.12);
+  --db-active-shadow: 0 16px 36px rgba(0, 37, 94, 0.2);
+  background-image: radial-gradient(circle at 1px 1px, rgba(0, 37, 94, 0.08) 1px, transparent 0);
+}
+
+/* 9. Fastbuzz Theme Tokens */
+body.webuntis-mode #fastbuzz-section,
+body[data-theme="webuntis"] #fastbuzz-section {
+  --fb-surface: #ffffff;
+  --fb-surface-2: #f1f5f9;
+  --fb-border: #e2e8f0;
+  --fb-border-strong: #cbd5e1;
+  --fb-input-bg: #f8fafc;
+  --fb-opt-a-bright: var(--fb-opt-a);
+  --fb-opt-b-bright: var(--fb-opt-b);
+  --fb-opt-c-bright: var(--fb-opt-c);
+  --fb-opt-d-bright: var(--fb-opt-d);
+  --fb-opt-true-bright: var(--fb-opt-true);
+  --fb-opt-false-bright: var(--fb-opt-false);
+  --fb-opt-tint-pct: 8%;
+  --fb-opt-border-pct: 38%;
+  --fb-opt-card-bg: #ffffff;
+  --fb-shadow: 0 2px 12px rgba(0, 37, 94, 0.08);
+}
+
+body.webuntis-mode .fb-alert-error,
+body[data-theme="webuntis"] .fb-alert-error {
+  color: #991b1b;
+}

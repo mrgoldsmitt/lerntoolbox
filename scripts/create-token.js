@@ -39,7 +39,7 @@ async function main() {
     const tokenHash = hashPassword(rawToken);
     const now = new Date().toISOString();
 
-    const insertSql = `INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, created_at) VALUES ('${tokenId}', '${userId}', '${tokenName}', '${tokenHash}', 'kanban:read,kanban:write', '${now}');`;
+    const insertSql = `INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, created_at) VALUES ('${tokenId}', '${userId}', '${tokenName}', '${tokenHash}', 'kanban:read,kanban:write,fastbuzz:read,fastbuzz:write', '${now}');`;
 
     console.log('Inserting token hash into remote D1...');
     execSync(

@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     user_id TEXT NOT NULL,
     name TEXT NOT NULL,
     token_hash TEXT NOT NULL,
-    scopes TEXT DEFAULT 'kanban:read,kanban:write',
+    scopes TEXT DEFAULT 'kanban:read,kanban:write,fastbuzz:read,fastbuzz:write',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME,
     last_used_at DATETIME,
@@ -40,4 +40,28 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_api_tokens_hash ON api_tokens(token_hash);
 CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);
+
+CREATE TABLE IF NOT EXISTS fastbuzz_quizzes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    category TEXT DEFAULT 'Allgemeinwissen',
+    tags TEXT DEFAULT '[]',
+    author_name TEXT DEFAULT 'Community',
+    is_public INTEGER DEFAULT 0,
+    question_count INTEGER DEFAULT 0,
+    play_count INTEGER DEFAULT 0,
+    clone_count INTEGER DEFAULT 0,
+    forked_from_id TEXT,
+    quiz_json TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_fastbuzz_user ON fastbuzz_quizzes(user_id);
+CREATE INDEX IF NOT EXISTS idx_fastbuzz_public ON fastbuzz_quizzes(is_public, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_fastbuzz_category ON fastbuzz_quizzes(is_public, category);
+
 

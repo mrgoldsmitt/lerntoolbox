@@ -101,4 +101,98 @@ export class LerntoolboxClient {
         const available = projects.map(p => `"${p.project_name}"`).join(', ');
         throw new Error(`Board "${query}" nicht gefunden. Verfügbare Boards: ${available || 'Keine'}`);
     }
+
+    // --- Fastbuzz REST Methods ---
+
+    async listFastbuzzQuizzes() {
+        const data = await this._request('/api/fastbuzz/quizzes');
+        return data.quizzes || [];
+    }
+
+    async getFastbuzzQuiz(quizId) {
+        const data = await this._request(`/api/fastbuzz/quizzes/${encodeURIComponent(quizId)}`);
+        return data.quiz;
+    }
+
+    async createFastbuzzQuiz(payload) {
+        const data = await this._request('/api/fastbuzz/quizzes', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+        return data.quiz;
+    }
+
+    async updateFastbuzzQuiz(quizId, payload) {
+        const data = await this._request(`/api/fastbuzz/quizzes/${encodeURIComponent(quizId)}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+        return data.quiz;
+    }
+
+    async setFastbuzzVisibility(quizId, isPublic, authorName) {
+        const body = { visibilityOnly: true, isPublic: Boolean(isPublic) };
+        if (authorName !== undefined) body.authorName = authorName;
+        return this._request(`/api/fastbuzz/quizzes/${encodeURIComponent(quizId)}`, {
+            method: 'PUT',
+            body: JSON.stringify(body)
+        });
+    }
+
+    async deleteFastbuzzQuiz(quizId) {
+        return this._request(`/api/fastbuzz/quizzes/${encodeURIComponent(quizId)}`, {
+            method: 'DELETE'
+        });
+    }
+
+    async searchFastbuzzCatalog({ q = '', category = '', sort = 'newest', limit = 40 } = {}) {
+        const params = new URLSearchParams();
+        if (q) params.set('q', q);
+        if (category && category !== 'Alle') params.set('category', category);
+        if (sort) params.set('sort', sort);
+        if (limit) params.set('limit', String(limit));
+        const data = await this._request(`/api/fastbuzz/catalog?${params.toString()}`);
+        return data.quizzes || [];
+    }
+
+    async cloneFastbuzzQuiz(quizId) {
+        const data = await this._request(`/api/fastbuzz/quizzes/${encodeURIComponent(quizId)}/clone`, {
+            method: 'POST'
+        });
+        return data.quiz;
+    }
+
+    async resolveFastbuzzQuiz(identifier, { allowDirectIdFallback = false } = {}) {
+        if (!identifier) {
+            throw new Error('Kein Fastbuzz-Titel oder keine ID angegeben.');
+        }
+
+        const query = String(identifier).trim();
+        const quizzes = await this.listFastbuzzQuizzes();
+
+        // 1. Exact ID match
+        let quiz = quizzes.find(q => q.id === query);
+        if (quiz) return quiz;
+
+        // 2. Exact title match (case-insensitive)
+        quiz = quizzes.find(q => q.title.toLowerCase() === query.toLowerCase());
+        if (quiz) return quiz;
+
+        // 3. Unique substring match
+        const matches = quizzes.filter(q => q.title.toLowerCase().includes(query.toLowerCase()));
+        if (matches.length === 1) {
+            return matches[0];
+        } else if (matches.length > 1) {
+            const titles = matches.map(m => `"${m.title}"`).join(', ');
+            throw new Error(`Fastbuzz-Titel "${query}" ist mehrdeutig. Gefundene Quizze: ${titles}. Bitte genauer angeben.`);
+        }
+
+        // 4. Optional fallback for read-only public quiz lookup by UUID/ID
+        if (allowDirectIdFallback && /^[a-z0-9_-]{8,}$/i.test(query)) {
+            return await this.getFastbuzzQuiz(query);
+        }
+
+        const available = quizzes.map(q => `"${q.title}"`).join(', ');
+        throw new Error(`Fastbuzz "${query}" nicht gefunden. Verfügbare eigene Fastbuzzes: ${available || 'Keine'}`);
+    }
 }

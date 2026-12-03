@@ -12,19 +12,19 @@ tags:
   - domain/education
   - license/cc-by-nc-4.0
 type: web-application-architecture
-version: "0.12.0"
+version: "0.14.0"
 status: production-ready
 stack:
   frontend: "Vanilla HTML5, CSS3, JavaScript (SPA, PWA Offline-First)"
-  backend: "Cloudflare Pages Functions (Serverless Edge Workers)"
-  database: "Cloudflare D1 (Serverless SQLite)"
+  backend: "Cloudflare Pages Functions (Serverless Edge Workers) & Durable Objects (WebSocket Hibernation)"
+  database: "Cloudflare D1 (Serverless SQLite) & Durable Object SQLite"
   mcp: "Model Context Protocol Server (@modelcontextprotocol/sdk, Node.js)"
   hosting: "Cloudflare Pages (https://lerntoolbox.mrgoldsmitt.work)"
   license: "Creative Commons Namensnennung - Nicht-kommerziell 4.0 International (CC BY-NC 4.0)"
 repository_path: "/Users/mrgoldsmitt/Projekte/Lerntoolbox/lerntoolbox"
 github: "https://github.com/mrgoldsmitt/lerntoolbox"
 created_date: 2026-08-16
-last_updated: 2026-11-19
+last_updated: 2026-12-03
 ---
 
 # 📖 Lerntoolbox: Technische Gesamtdokumentation & Architektur
@@ -45,11 +45,12 @@ Ursprünglich als reine Frontend-App ohne Serveranbindung konzipiert ("Offline F
 
 ## 2. Architektur & Tech-Stack
 
-- **Frontend:** Vanilla HTML, CSS, JavaScript (`index.html`, `style.css`, `script.js`).
+- **Frontend:** Vanilla HTML, CSS, JavaScript (`index.html`, `style.css`, `css/webuntis-theme.css`, `script.js`, `js/webuntis-drawer.js`, `js/fastbuzz/`, `js/digiboard/`).
 - **Backend (API):** Cloudflare Pages Functions (`functions/api/`).
+- **Echtzeit-Engine (Fastbuzz):** Dedizierter Cloudflare Durable Objects Worker (`workers/fastbuzz-realtime/`, Binding `FASTBUZZ_ROOMS`) mit SQLite-Storage (`FastbuzzRoom`) und WebSocket Hibernation API.
 - **Datenbank:** Cloudflare D1 (SQLite, `schema.sql`).
 - **Hosting & CDN:** Cloudflare Pages.
-- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v29`).
+- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v35`).
 - **Authentifizierung:** `HttpOnly`- und `Secure`-Cookies mit serverseitig generierten Sessions. Passwörter werden per WebCrypto-API (SHA-256) gehasht.
 - **Lizenz:** [Creative Commons Namensnennung - Nicht-kommerziell 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
 
@@ -65,6 +66,7 @@ Das Schema befindet sich in `schema.sql` und umfasst:
 | `sessions` | Aktive Login-Sitzungen | `id`, `user_id`, `expires_at` |
 | `projects` | Cloud-Gespeicherte Werkzeug-Daten | `id`, `user_id`, `tool_name`, `project_name`, `data_json`, `created_at`, `updated_at` |
 | `api_tokens` | API-Schlüssel für KI / MCP | `id`, `user_id`, `name`, `token_hash`, `scopes`, `created_at`, `expires_at`, `last_used_at` |
+| `fastbuzz_quizzes` | Fastbuzz Live-Quizze (Privat & Öffentlicher Katalog) | `id`, `user_id`, `title`, `description`, `category`, `tags`, `author_name`, `is_public`, `question_count`, `play_count`, `clone_count`, `forked_from_id`, `quiz_json`, `created_at`, `updated_at` |
 
 ---
 
@@ -88,6 +90,17 @@ Die Backend-Logik liegt unter `/functions/api/`. Authentifizierung erfolgt wahlw
 | `GET`  | `/api/projects/:id` | Eigentümer | Ein spezifisches Projekt laden |
 | `PUT`  | `/api/projects/:id` | Eigentümer | Ein Projekt aktualisieren (Speichern) |
 | `DELETE`| `/api/projects/:id` | Eigentümer | Ein Projekt löschen |
+| `GET`  | `/api/fastbuzz/quizzes` | Authentifiziert | Eigene Fastbuzz-Quizze abrufen |
+| `POST` | `/api/fastbuzz/quizzes` | Authentifiziert | Neues Fastbuzz-Quiz im Konto anlegen |
+| `GET`  | `/api/fastbuzz/quizzes/:id` | Öffentlich / Eigentümer | Fastbuzz inkl. Fragen laden |
+| `PUT`  | `/api/fastbuzz/quizzes/:id` | Eigentümer | Fastbuzz aktualisieren oder Sichtbarkeit (`isPublic`) umschalten |
+| `DELETE`| `/api/fastbuzz/quizzes/:id` | Eigentümer | Fastbuzz löschen |
+| `GET`  | `/api/fastbuzz/catalog` | Alle | Öffentlichen Fastbuzz-Katalog durchsuchen & filtern |
+| `POST` | `/api/fastbuzz/quizzes/:id/clone` | Alle (Konto / Lokal) | Öffentliches Fastbuzz in den eigenen Space kopieren |
+| `POST` | `/api/fastbuzz/quizzes/:id/play` | Alle | Spielzähler (`play_count`) erhöhen |
+| `POST` | `/api/fastbuzz/session/create` | Alle | Neue 6-stellige Live-Session im Durable Object anlegen |
+| `GET`  | `/api/fastbuzz/session/:pin` | Alle | Status/Metadaten einer laufenden Live-Session abfragen |
+| `GET`  | `/api/fastbuzz/ws` | Host (Token) / Spieler | WebSocket-Upgrade an `FastbuzzRoom` Durable Object |
 
 ---
 
@@ -99,21 +112,28 @@ lerntoolbox/
 ├── style.css                      # Globales Styling (Dark/Light Mode, Responsive Design)
 ├── script.js                      # Lokale Logik der Werkzeuge (Mindmap, Kanban, XML-Export, PDF)
 ├── deploy_release.sh              # Automatisches Deployment- & Release-Skript für Cloudflare
-├── sw.js                          # Service Worker mit PWA Cache-Strategie (Cache: lerntoolbox-v29)
+├── sw.js                          # Service Worker mit PWA Cache-Strategie (Cache: lerntoolbox-v35)
 ├── manifest.json                  # PWA Manifest & App-Metadaten
 ├── schema.sql                     # D1 SQLite Datenbankschema
-├── wrangler.toml                  # Cloudflare Pages & D1 Konfiguration
+├── wrangler.toml                  # Cloudflare Pages, D1 & Durable Objects Konfiguration
 ├── js/
 │   ├── cloud-sync.js              # Cloudflare API-Integration, Auth-State, UI-Updates
+│   ├── webuntis-drawer.js         # Edge-Swipe-Drawer & kollabierbare Icon-Leiste für WebUntis-Stil
 │   ├── qrcode.min.js              # QR-Code Rendering Library
 │   ├── qrcode_tool.js             # QR-Code Werkzeug Logik
-│   └── digiboard/                 # Digiboard Tafel-Widgets (Uhr, Timer, Ampel, Notizen, etc.)
+│   ├── digiboard/                 # Digiboard Tafel-Widgets (Uhr, Timer, Ampel, Notizen, etc.)
+│   └── fastbuzz/                  # Fastbuzz Live-Quiz (Icons, Store, Audio, Realtime, Host, Player, App)
 ├── css/
-│   └── digiboard.css              # Digiboard Widget Styling
+│   ├── digiboard.css              # Digiboard Widget Styling
+│   ├── fastbuzz.css               # Fastbuzz Layout, Themes, Dialoge, Progress-Ring & Podium
+│   └── webuntis-theme.css         # WebUntis-Stil Theme (Farben, Layout, Sidebar/Drawer-Regeln)
+├── workers/
+│   └── fastbuzz-realtime/         # Dedizierter Durable Objects Worker (FastbuzzRoom + WebSocket Hibernation)
 ├── kibildpromptimages/            # Thumbnails für KI-Prompt Stile
-├── mcp-server/                    # Model Context Protocol (MCP) Server für KI-Steuerung (Kanban)
-│   ├── index.js                   # MCP Server Entry Point mit Stdio Transport
+├── mcp-server/                    # Model Context Protocol (MCP) Server für KI-Steuerung (Kanban & Fastbuzz)
+│   ├── index.js                   # MCP Server Entry Point mit Stdio Transport (19 Tools)
 │   ├── kanban-parser.js           # XML/JSON Parser & Manipulator für Kanban-Boards
+│   ├── fastbuzz-helper.js         # Validierung, Normalisierung & Formatierung für Fastbuzz-Quizze
 │   ├── api-client.js              # REST-Client für Lerntoolbox API (Bearer Auth)
 │   └── tests/                     # Unit- und Live-E2E-Tests
 ├── scripts/
@@ -122,6 +142,7 @@ lerntoolbox/
     └── api/                       # Cloudflare Pages Functions (Edge Backend)
         ├── auth/                  # Register, Login, Me, Logout, Tokens Logik
         ├── projects/              # CRUD Endpunkte für Cloud-Projekte
+        ├── fastbuzz/              # Quiz-CRUD, Katalog, Clone & Session/WS-Proxy
         └── utils.js               # Hilfsfunktionen (Hashing, UUIDs, Session- & Token-Check)
 ```
 
@@ -175,6 +196,37 @@ Wenn du als KI an diesem Repository arbeitest, halte dich an folgende Regeln:
 ---
 
 ## 9. Changelog
+
+### Version 0.14.0 (2026-12-03)
+- **Neues Design-Theme „WebUntis-Stil“ (`css/webuntis-theme.css`, `js/webuntis-drawer.js`):** 5. Theme in der Design-Rotation (`light` → `dark` → `gray` → `dark-gray` → `webuntis`), das Farbpalette (`#00255e`, `#0086cb`, `#f8fafc`), Typografie (`Calibri`), Karten-, Formular- und Button-Design sowie das gesamte responsive Sidebar-Verhalten der WebUntis-Toolbox exakt übernimmt – bei Beibehaltung des ursprünglichen Lerntoolbox-Logos.
+- **Desktop-Rail & Mobile/Tablet-Edge-Swipe-Drawer:** Auf Desktop-Geräten (`>= 1024px`) wechselt die 250px-Sidebar beim Einklappen in eine 66px-Icon-Leiste (mit `PanelLeftClose`/`PanelLeftOpen`-Umschalter im Header). Auf Smartphones und Tablets (`< 1024px`) öffnet die Sidebar als Overlay-Drawer mit 1:1 Edge-Swipe-Geste vom linken Rand, proportionalem Backdrop-Dimming, `inert`-Sperre für `.main-content`, Escape-Unterstützung und Fokus-Rückführung.
+- **PWA-Cache & Werkzeug-Integration:** Alle Unterwerkzeuge (inkl. DigiBoard & Fastbuzz) mit WebUntis-Tokens ausgestattet; Service-Worker-Cache auf `lerntoolbox-v35` aktualisiert.
+
+### Version 0.13.4 (2026-12-01)
+- **Fastbuzz Zeilen- und Icon-Ausrichtung:** Baseline-Versatz in `.fb-nav-brand`, `.fb-banner-text`, `.fb-explanation-box` und `.fb-hardest-card` behoben (`FastbuzzApp.js`, `FastbuzzHost.js`, `css/fastbuzz.css`), sodass Icons, hervorgehobene Labels und anschließender Fließtext sauber auf einer Höhe stehen.
+- **PWA-Cache:** Erhöhung des Cache-Namens im Service Worker auf `lerntoolbox-v34`.
+
+### Version 0.13.3 (2026-12-01)
+- **Eigenständiges Keycap-Antwortkarten-Design (`A–D` / `✓/✕`):** Ablösung der bisherigen vollflächigen roten/blauen/gelben/grünen Kahoot-Antwortkacheln und geometrischen Symbole durch ein klares, modernes Surface-Card-System in `css/fastbuzz.css`, `FastbuzzIcons.js`, `FastbuzzStore.js`, `FastbuzzHost.js`, `FastbuzzPlayer.js` und `FastbuzzApp.js` (Nordic/FLB-Akzentpalette, `color-mix(in oklab, ...)`, WCAG-AA- und Forced-Colors-Kontraste über alle 4 Themes).
+- **Horizontale Live-Auswertung & erweiterte Tastenkürzel:** Das Auswertungsdiagramm am Host nutzt ab sofort horizontale Fortschrittsbalken (`.fb-reveal-row`) mit Prozent-/Stimmenanzeige; Mitspieler unterstützen neben `1–4` nun auch `A–D` und `W/F` (bei Wahr/Falsch).
+- **PWA-Cache:** Erhöhung des Cache-Namens im Service Worker auf `lerntoolbox-v33`.
+
+### Version 0.13.2 (2026-12-01)
+- **Fastbuzz SVG-Icon-System (`js/fastbuzz/FastbuzzIcons.js`):** Vollständiger Ersatz aller Emojis und Textsymbole durch ein inline `<symbol>`-SVG-Sprite-System inklusive 12 wählbarer Spieler-Icon-Avatare (`av:*`) und geometrischer SVG-Antwortformen (unterstützt sowohl im Frontend als auch im Durable-Objects-Worker).
+- **Mobile-First Redesign (`css/fastbuzz.css`):** Komplett Mobile-First aufgebautes UI mit logischen CSS-Properties, Subgrid-Kartenausrichtung, einklappbaren Editor-Einstellungen (`<details>`), horizontal scrollbarer Fragenleiste auf Mobilgeräten, 44px+ Touch-Zielen und WCAG-AA-Kontrasten in allen 4 Themes.
+- **PWA-Cache:** Erhöhung des Cache-Namens im Service Worker auf `lerntoolbox-v32`.
+
+### Version 0.13.1 (2026-12-01)
+- **Fastbuzz MCP-Integration (KI-Steuerung):** Erweiterung des MCP-Servers (`mcp-server/`, v1.1.0) um 11 Fastbuzz-Tools (`fastbuzz_list_quizzes`, `fastbuzz_get_quiz`, `fastbuzz_create_quiz`, `fastbuzz_update_quiz`, `fastbuzz_add_questions`, `fastbuzz_edit_question`, `fastbuzz_delete_question`, `fastbuzz_set_visibility`, `fastbuzz_delete_quiz`, `fastbuzz_search_catalog`, `fastbuzz_clone_from_catalog`) inklusive Validierungs- und Normalisierungsmodul (`mcp-server/fastbuzz-helper.js`).
+- **API-Token-Scopes:** Standard-Scopes für neue Tokens auf `kanban:read,kanban:write,fastbuzz:read,fastbuzz:write` erweitert (`functions/api/auth/tokens.js`, `scripts/create-token.js`, `schema.sql`).
+- **PWA-Cache:** Erhöhung des Cache-Namens im Service Worker auf `lerntoolbox-v31`.
+
+### Version 0.13.0 (2026-12-01)
+- **Neu: Fastbuzz (Live-Quiz im Kahoot-Stil):** Komplettes Live-Quiz-Werkzeug (`js/fastbuzz/`, `css/fastbuzz.css`) für Einzelwahl, Mehrfachauswahl, Wahr/Falsch und Umfragen mit Zeitlimits, Punktemodi, Erklärungen, Bild-Upload (Client-Komprimierung), Audio-Signalen (Web Audio API) und Beamer-Präsentationsmodus.
+- **Echtzeit-Architektur (Cloudflare Durable Objects + WebSocket Hibernation):** Neuer Worker `workers/fastbuzz-realtime` (`FastbuzzRoom` mit SQLite-Storage, Auto-Response `ping`/`pong`, serverseitigen Timern via DO Alarms und Reconnect-Token) gebunden über `FASTBUZZ_ROOMS` und `/api/fastbuzz/ws`. Beitritt via 6-stelligem PIN, Direkt-Link (`/?fastbuzz=PIN`) oder QR-Code.
+- **Lokal, Cloud-Konto & Öffentlicher Katalog:** Gäste speichern in `localStorage`; angemeldete Benutzer in Cloudflare D1 (`fastbuzz_quizzes`) mit Umschaltung zwischen **Privat** und **Öffentlich** sowie 1-Klick-Übernahme lokaler Quizze. Öffentliche Quizze sind über `/api/fastbuzz/catalog` such-/filterbar, mit sicherer Vorschau, Direkt-Hosting und Klonen in den eigenen Space.
+- **Import & Export:** Unterstützung für `.fastbuzz.json` (Einzelquiz & Sammlung), `.csv` (inkl. Vorlage und Drag-and-Drop), Flashcards-Import sowie Post-Game CSV-Ergebnisexport.
+- **PWA-Cache:** Erhöhung des Cache-Namens im Service Worker auf `lerntoolbox-v30` inkl. Network-First für Fastbuzz-Dateien.
 
 ### Version 0.12.0 (2026-11-19)
 - **Fix & Beta-Status für DigiBoard**: Fehlendes `<script src="js/digiboard/Digiboard.js">` in `index.html` ergänzt, Menü-Bug nach Tool-Wechsel behoben und Navi-Icon von Alpha (`#ef4444`) auf Beta (`#f59e0b`) hochgestuft.
