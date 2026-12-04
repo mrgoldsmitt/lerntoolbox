@@ -2,7 +2,8 @@
 
 /* Fullscreen Focus Mode for Live Host / Player */
 body.fastbuzz-fullscreen .app-header,
-body.fastbuzz-fullscreen .sidebar {
+body.fastbuzz-fullscreen .sidebar,
+body.fastbuzz-fullscreen .wut-sidebar-overlay {
     display: none !important;
 }
 

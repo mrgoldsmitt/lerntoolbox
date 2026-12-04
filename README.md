@@ -1,7 +1,7 @@
 # Lerntoolbox
 
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
-[![Release](https://img.shields.io/badge/Release-v0.14.0-green.svg)](https://github.com/mrgoldsmitt/lerntoolbox/releases)
+[![Release](https://img.shields.io/badge/Release-v0.14.1-green.svg)](https://github.com/mrgoldsmitt/lerntoolbox/releases)
 [![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20PWA-orange.svg)](https://lerntoolbox.mrgoldsmitt.work)
 
 Die **Lerntoolbox** ist eine webbasierte Lern- und Produktivitätsplattform, die speziell für den Einsatz im Schulunterricht, für Lehrkräfte sowie für Lernende entwickelt wurde. Sie bietet interaktive Werkzeuge zur Strukturierung, Visualisierung und Organisation von Lerninhalten – komplett responsiv, datensparsam und mit voller Offline-Unterstützung (Progressive Web App).
@@ -26,7 +26,7 @@ Die **Lerntoolbox** ist eine webbasierte Lern- und Produktivitätsplattform, die
 - **Offline First (PWA):** Kann als Progressive Web App (PWA) auf Mobilgeräten, Tablets und Desktop-Browsern installiert werden und funktioniert auch komplett ohne Internetverbindung.
 - **Optionale Cloud-Synchronisation:** Nahtlose Synchronisation von Projekten über Cloudflare Pages Functions und Cloudflare D1 (Serverless SQLite).
 - **Datenschutz & Datensparsamkeit:** Die Nutzung ist standardmäßig lokal und anonym möglich. Keine Werbetracker, keine Analyse-Cookies. Cloud-Nutzung ist rein optional.
-- **Modernes Design:** Übersichtliche Oberfläche mit 5 Themes (Hell, Dunkel, Graustufen, Dunkelgrau sowie dem **WebUntis-Stil** mit kollabierbarer Desktop-Icon-Leiste und mobilem Edge-Swipe-Drawer) und responsivem Layout für Smartphone, Tablet und Großbildschirm.
+- **Modernes Design:** Übersichtliche Oberfläche mit 5 Themes (Hell, Dunkel, Graustufen, Dunkelgrau sowie dem **WebUntis-Stil** mit kollabierbarer Desktop-Icon-Leiste) inklusive einheitlichem mobilem/tablet Edge-Swipe-Drawer in allen Themes und responsivem Layout für Smartphone, Tablet und Großbildschirm.
 
 ---
 

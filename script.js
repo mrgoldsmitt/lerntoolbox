@@ -1390,11 +1390,7 @@ function applyTheme(theme) {
         themeMeta.setAttribute('content', theme === 'gray' ? '#f0f0f0' : (theme === 'dark-gray' ? '#333333' : '#0086cb'));
     }
 
-    if (theme === 'webuntis') {
-        window.WebUntisDrawer?.syncLayout();
-    } else {
-        window.WebUntisDrawer?.deactivate();
-    }
+    window.WebUntisDrawer?.syncLayout({ preserveOpen: true });
 
     updateThemeIcons(theme);
 }

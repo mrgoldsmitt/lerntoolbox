@@ -4,9 +4,7 @@
    and responsive sidebar/drawer behavior while keeping the original Lerntoolbox logo.
    ============================================================================ */
 
-/* 1. Default-hidden WebUntis-only DOM elements in classic themes */
-.wut-sidebar-overlay,
-.wut-sidebar-close-btn,
+/* 1. Default-hidden WebUntis-only header panel toggle icons in classic themes */
 .header-toggle-icon-panel-close,
 .header-toggle-icon-panel-open {
   display: none;
@@ -106,55 +104,9 @@ body.webuntis-mode .header-toggle-btn:focus-visible {
   }
 }
 
-/* 4. Sidebar Overlay & Mobile/Tablet/Desktop Sidebar Behavior */
-body.webuntis-mode .wut-sidebar-overlay {
-  display: block;
-  --drawer-backdrop: 0;
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  z-index: 1150;
-  opacity: var(--drawer-backdrop);
-  visibility: hidden;
-  pointer-events: none;
-  touch-action: none;
-  transition: opacity 0.28s ease, visibility 0.28s ease;
-}
-
-body.webuntis-mode .wut-sidebar-overlay.open {
-  --drawer-backdrop: 1;
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
-
-body.webuntis-mode .wut-sidebar-overlay.is-dragging,
-body.webuntis-mode .wut-sidebar-overlay.is-snapping {
-  visibility: visible;
-  will-change: opacity;
-}
-
-body.webuntis-mode .wut-sidebar-overlay.is-dragging {
-  pointer-events: auto;
-}
-
+/* 4. Sidebar WebUntis Color Overrides & Desktop 250px/66px Collapsible Rail */
 body.webuntis-mode .wut-sidebar-close-btn {
-  display: flex;
-  position: absolute;
-  top: 0.5rem;
-  left: 0.75rem;
-  background: none;
-  border: none;
   color: #ffffff;
-  cursor: pointer;
-  padding: 0.5rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  min-width: 44px;
-  min-height: 44px;
-  transition: background-color 0.2s;
-  z-index: 10;
 }
 
 body.webuntis-mode .wut-sidebar-close-btn:active {
@@ -166,103 +118,27 @@ body.webuntis-mode .wut-sidebar-close-btn:focus-visible {
   outline-offset: 2px;
 }
 
-/* Mobile (< 768px) Side Panel Drawer */
 body.webuntis-mode .sidebar {
   background: #0086cb;
   color: #ffffff;
-  width: 85%;
-  max-width: 320px;
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  height: 100%;
-  height: 100dvh;
-  padding: 4rem 1.25rem max(1.25rem, env(safe-area-inset-bottom, 0px));
-  gap: 1.25rem;
   border-right: none;
-  border-radius: 0 16px 16px 0;
-  box-shadow: none;
-  z-index: 1200;
-  transform: translateX(-100%);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
-  opacity: 1;
-  pointer-events: none;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  gap: 1.25rem;
 }
 
-body.webuntis-mode .sidebar.open {
-  left: 0;
-  transform: translateX(0);
-  opacity: 1;
-  pointer-events: auto;
-  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
-}
-
-body.webuntis-mode .sidebar.is-dragging,
-body.webuntis-mode .sidebar.is-snapping {
-  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
-  will-change: transform;
-}
-
-body.webuntis-mode .sidebar.is-dragging {
-  pointer-events: auto;
-}
-
-/* Tablet (768px - 1023.98px): Keep slide-over drawer behavior like WebUntis Toolbox */
+/* Tablet (768px - 1023.98px): Match WebUntis padding/gap */
 @media (min-width: 768px) and (max-width: 1023.98px) {
   body.webuntis-mode .sidebar {
-    width: 280px;
-    max-width: 280px;
-    top: 60px;
-    height: calc(100vh - 60px);
-    height: calc(100dvh - 60px);
-    padding: 1.5rem 1.25rem 2rem;
-    border-radius: 0 16px 16px 0;
-    transform: translateX(-100%);
-  }
-
-  body.webuntis-mode .sidebar.open {
-    transform: translateX(0);
-  }
-
-  body.webuntis-mode .wut-sidebar-close-btn {
-    display: none;
-  }
-
-  body.webuntis-mode .main-content {
-    margin-left: 0 !important;
+    gap: 1.5rem;
   }
 }
 
 /* Desktop (>= 1024px): Persistent 250px sidebar collapsing to 66px icon rail */
 @media (min-width: 1024px) {
-  body.webuntis-mode .wut-sidebar-overlay {
-    display: none !important;
-  }
-
-  body.webuntis-mode .wut-sidebar-close-btn {
-    display: none !important;
-  }
-
   body.webuntis-mode .sidebar {
-    position: fixed;
-    top: 60px;
-    left: 0;
-    bottom: 0;
-    height: calc(100vh - 60px);
-    height: calc(100dvh - 60px);
     width: 250px;
-    max-width: none;
-    border-radius: 0;
     padding: 1.25rem 1rem 1rem;
     gap: 1rem;
     transform: translateX(0) !important;
-    opacity: 1 !important;
-    pointer-events: auto;
     box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
     overflow-y: auto;
     overflow-x: hidden;

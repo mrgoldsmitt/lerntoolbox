@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lerntoolbox-v35';
+const CACHE_NAME = 'lerntoolbox-v36';
 
 // CRITICAL: These MUST exist for the app to run. Install will fail if these fail.
 const ASSETS_CRITICAL = [

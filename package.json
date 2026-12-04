@@ -1,6 +1,6 @@
 {
   "name": "lerntoolbox",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Digitale Lernplattform für Schule und Unterricht (Mindmap, Kanban, Flashcards, Fastbuzz, Entschuldigungen, Digiboard)",
   "main": "script.js",
   "type": "module",

@@ -1,6 +1,6 @@
 // js/webuntis-drawer.js
 // Reproduces WebUntis Toolbox's responsive sidebar & mobile/tablet edge-swipe drawer
-// exclusively when the "webuntis" theme is active.
+// across all Lerntoolbox themes.
 
 (function () {
     'use strict';
@@ -52,10 +52,7 @@
     }
 
     function isActive() {
-        return (
-            document.body.classList.contains('webuntis-mode') ||
-            document.body.getAttribute('data-theme') === 'webuntis'
-        );
+        return !document.body.classList.contains('fastbuzz-fullscreen');
     }
 
     function isDrawerMode() {
@@ -262,7 +259,8 @@
         }
     }
 
-    function syncLayout() {
+    function syncLayout(options = {}) {
+        const preserveOpen = Boolean(options && options.preserveOpen);
         drag.active = false;
         drag.isDragging = false;
         drag.caughtMidSnap = false;
@@ -274,7 +272,7 @@
             return;
         }
 
-        if (isDrawerMode()) {
+        if (isDrawerMode() && !preserveOpen) {
             isDrawerOpen = false;
         }
         updateAccessibilityState();

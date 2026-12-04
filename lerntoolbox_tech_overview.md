@@ -12,7 +12,7 @@ tags:
   - domain/education
   - license/cc-by-nc-4.0
 type: web-application-architecture
-version: "0.14.0"
+version: "0.14.1"
 status: production-ready
 stack:
   frontend: "Vanilla HTML5, CSS3, JavaScript (SPA, PWA Offline-First)"
@@ -24,7 +24,7 @@ stack:
 repository_path: "/Users/mrgoldsmitt/Projekte/Lerntoolbox/lerntoolbox"
 github: "https://github.com/mrgoldsmitt/lerntoolbox"
 created_date: 2026-08-16
-last_updated: 2026-12-03
+last_updated: 2026-12-04
 ---
 
 # 📖 Lerntoolbox: Technische Gesamtdokumentation & Architektur
@@ -50,7 +50,7 @@ Ursprünglich als reine Frontend-App ohne Serveranbindung konzipiert ("Offline F
 - **Echtzeit-Engine (Fastbuzz):** Dedizierter Cloudflare Durable Objects Worker (`workers/fastbuzz-realtime/`, Binding `FASTBUZZ_ROOMS`) mit SQLite-Storage (`FastbuzzRoom`) und WebSocket Hibernation API.
 - **Datenbank:** Cloudflare D1 (SQLite, `schema.sql`).
 - **Hosting & CDN:** Cloudflare Pages.
-- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v35`).
+- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v36`).
 - **Authentifizierung:** `HttpOnly`- und `Secure`-Cookies mit serverseitig generierten Sessions. Passwörter werden per WebCrypto-API (SHA-256) gehasht.
 - **Lizenz:** [Creative Commons Namensnennung - Nicht-kommerziell 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
 
@@ -112,7 +112,7 @@ lerntoolbox/
 ├── style.css                      # Globales Styling (Dark/Light Mode, Responsive Design)
 ├── script.js                      # Lokale Logik der Werkzeuge (Mindmap, Kanban, XML-Export, PDF)
 ├── deploy_release.sh              # Automatisches Deployment- & Release-Skript für Cloudflare
-├── sw.js                          # Service Worker mit PWA Cache-Strategie (Cache: lerntoolbox-v35)
+├── sw.js                          # Service Worker mit PWA Cache-Strategie (Cache: lerntoolbox-v36)
 ├── manifest.json                  # PWA Manifest & App-Metadaten
 ├── schema.sql                     # D1 SQLite Datenbankschema
 ├── wrangler.toml                  # Cloudflare Pages, D1 & Durable Objects Konfiguration
@@ -197,10 +197,14 @@ Wenn du als KI an diesem Repository arbeitest, halte dich an folgende Regeln:
 
 ## 9. Changelog
 
+### Version 0.14.1 (2026-12-04)
+- **Wischbare Sidebar in allen Themes (`style.css`, `css/webuntis-theme.css`, `css/fastbuzz.css`, `js/webuntis-drawer.js`, `script.js`):** Das responsive Edge-Swipe-Drawer-Verhalten (`< 1024px` mit 1:1 Wischgeste vom linken Rand, proportionalem Backdrop-Dimming, mobilem Schließen-Button, `inert`-Sperre und `Escape`/Fokus-Rückführung) gilt nun einheitlich für alle 5 Themes (`light`, `dark`, `gray`, `dark-gray`, `webuntis`). Beim Durchschalten der Themes bleibt der Drawer geöffnet (`syncLayout({ preserveOpen: true })`). Desktop (`>= 1024px`) behält pro Theme sein gewohntes Verhalten (280px für klassische Themes, 250px/66px-Rail für `webuntis`).
+- **PWA-Cache:** Service-Worker-Cache auf `lerntoolbox-v36` aktualisiert.
+
 ### Version 0.14.0 (2026-12-03)
 - **Neues Design-Theme „WebUntis-Stil“ (`css/webuntis-theme.css`, `js/webuntis-drawer.js`):** 5. Theme in der Design-Rotation (`light` → `dark` → `gray` → `dark-gray` → `webuntis`), das Farbpalette (`#00255e`, `#0086cb`, `#f8fafc`), Typografie (`Calibri`), Karten-, Formular- und Button-Design sowie das gesamte responsive Sidebar-Verhalten der WebUntis-Toolbox exakt übernimmt – bei Beibehaltung des ursprünglichen Lerntoolbox-Logos.
 - **Desktop-Rail & Mobile/Tablet-Edge-Swipe-Drawer:** Auf Desktop-Geräten (`>= 1024px`) wechselt die 250px-Sidebar beim Einklappen in eine 66px-Icon-Leiste (mit `PanelLeftClose`/`PanelLeftOpen`-Umschalter im Header). Auf Smartphones und Tablets (`< 1024px`) öffnet die Sidebar als Overlay-Drawer mit 1:1 Edge-Swipe-Geste vom linken Rand, proportionalem Backdrop-Dimming, `inert`-Sperre für `.main-content`, Escape-Unterstützung und Fokus-Rückführung.
-- **PWA-Cache & Werkzeug-Integration:** Alle Unterwerkzeuge (inkl. DigiBoard & Fastbuzz) mit WebUntis-Tokens ausgestattet; Service-Worker-Cache auf `lerntoolbox-v35` aktualisiert.
+- **PWA-Cache & Werkzeug-Integration:** Alle Unterwerkzeuge (inkl. DigiBoard & Fastbuzz) mit WebUntis-Tokens ausgestattet; Service-Worker-Cache auf `lerntoolbox-v36` aktualisiert.
 
 ### Version 0.13.4 (2026-12-01)
 - **Fastbuzz Zeilen- und Icon-Ausrichtung:** Baseline-Versatz in `.fb-nav-brand`, `.fb-banner-text`, `.fb-explanation-box` und `.fb-hardest-card` behoben (`FastbuzzApp.js`, `FastbuzzHost.js`, `css/fastbuzz.css`), sodass Icons, hervorgehobene Labels und anschließender Fließtext sauber auf einer Höhe stehen.
