@@ -12,7 +12,7 @@ tags:
   - domain/education
   - license/cc-by-nc-4.0
 type: web-application-architecture
-version: "0.14.1"
+version: "0.15.6"
 status: production-ready
 stack:
   frontend: "Vanilla HTML5, CSS3, JavaScript (SPA, PWA Offline-First)"
@@ -24,7 +24,7 @@ stack:
 repository_path: "/Users/mrgoldsmitt/Projekte/Lerntoolbox/lerntoolbox"
 github: "https://github.com/mrgoldsmitt/lerntoolbox"
 created_date: 2026-08-16
-last_updated: 2026-12-04
+last_updated: 2026-12-08
 ---
 
 # 📖 Lerntoolbox: Technische Gesamtdokumentation & Architektur
@@ -50,7 +50,7 @@ Ursprünglich als reine Frontend-App ohne Serveranbindung konzipiert ("Offline F
 - **Echtzeit-Engine (Fastbuzz):** Dedizierter Cloudflare Durable Objects Worker (`workers/fastbuzz-realtime/`, Binding `FASTBUZZ_ROOMS`) mit SQLite-Storage (`FastbuzzRoom`) und WebSocket Hibernation API.
 - **Datenbank:** Cloudflare D1 (SQLite, `schema.sql`).
 - **Hosting & CDN:** Cloudflare Pages.
-- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v36`).
+- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v45`), adaptivem Schwarz/Weiß-Favicon (`favicon.svg`) sowie Theme-abhängigen Manifest-/Icon-Sets (`manifest.json` / `manifest-light.json`).
 - **Authentifizierung:** `HttpOnly`- und `Secure`-Cookies mit serverseitig generierten Sessions. Passwörter werden per WebCrypto-API (SHA-256) gehasht.
 - **Lizenz:** [Creative Commons Namensnennung - Nicht-kommerziell 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
 
@@ -67,6 +67,7 @@ Das Schema befindet sich in `schema.sql` und umfasst:
 | `projects` | Cloud-Gespeicherte Werkzeug-Daten | `id`, `user_id`, `tool_name`, `project_name`, `data_json`, `created_at`, `updated_at` |
 | `api_tokens` | API-Schlüssel für KI / MCP | `id`, `user_id`, `name`, `token_hash`, `scopes`, `created_at`, `expires_at`, `last_used_at` |
 | `fastbuzz_quizzes` | Fastbuzz Live-Quizze (Privat & Öffentlicher Katalog) | `id`, `user_id`, `title`, `description`, `category`, `tags`, `author_name`, `is_public`, `question_count`, `play_count`, `clone_count`, `forked_from_id`, `quiz_json`, `created_at`, `updated_at` |
+| `short_links` | Gekürzte Links für `mrgoldsmitt.work/<suffix>` | `id`, `user_id`, `slug`, `target_url`, `title`, `is_active`, `click_count`, `last_clicked_at`, `created_at`, `updated_at` |
 
 ---
 
@@ -101,6 +102,10 @@ Die Backend-Logik liegt unter `/functions/api/`. Authentifizierung erfolgt wahlw
 | `POST` | `/api/fastbuzz/session/create` | Alle | Neue 6-stellige Live-Session im Durable Object anlegen |
 | `GET`  | `/api/fastbuzz/session/:pin` | Alle | Status/Metadaten einer laufenden Live-Session abfragen |
 | `GET`  | `/api/fastbuzz/ws` | Host (Token) / Spieler | WebSocket-Upgrade an `FastbuzzRoom` Durable Object |
+| `GET`  | `/api/shortlinks` | Autorisiert (Allowlist) | Eigene Kurzlinks für `mrgoldsmitt.work` abrufen |
+| `POST` | `/api/shortlinks` | Autorisiert (Allowlist) | Neuen Kurzlink anlegen (optional eigener Suffix oder 4-stelliger Zufalls-Suffix) |
+| `PUT`  | `/api/shortlinks/:id` | Autorisiert & Eigentümer | Ziel-URL, Suffix, Titel oder Aktiv-Status (`isActive`) aktualisieren |
+| `DELETE`| `/api/shortlinks/:id` | Autorisiert & Eigentümer | Kurzlink dauerhaft löschen |
 
 ---
 
@@ -112,8 +117,12 @@ lerntoolbox/
 ├── style.css                      # Globales Styling (Dark/Light Mode, Responsive Design)
 ├── script.js                      # Lokale Logik der Werkzeuge (Mindmap, Kanban, XML-Export, PDF)
 ├── deploy_release.sh              # Automatisches Deployment- & Release-Skript für Cloudflare
-├── sw.js                          # Service Worker mit PWA Cache-Strategie (Cache: lerntoolbox-v36)
-├── manifest.json                  # PWA Manifest & App-Metadaten
+├── sw.js                          # Service Worker mit PWA Cache-Strategie (Cache: lerntoolbox-v40)
+├── manifest.json                  # PWA Manifest & App-Metadaten (Dunkel-Standard: #000000 / #ffffff)
+├── manifest-light.json            # PWA Manifest für helles System-Theme (#ffffff / #000000)
+├── favicon.svg                    # Adaptives Schwarz/Weiß-Aktentaschen-Favicon (prefers-color-scheme)
+├── icon-192.png / icon-512.png    # Dunkle PWA-Icons (schwarzer Hintergrund, weiße Aktentasche)
+├── icon-light-*.png               # Helle PWA-Icons (weißer Hintergrund, schwarze Aktentasche)
 ├── schema.sql                     # D1 SQLite Datenbankschema
 ├── wrangler.toml                  # Cloudflare Pages, D1 & Durable Objects Konfiguration
 ├── js/
@@ -121,6 +130,7 @@ lerntoolbox/
 │   ├── webuntis-drawer.js         # Edge-Swipe-Drawer & kollabierbare Icon-Leiste für WebUntis-Stil
 │   ├── qrcode.min.js              # QR-Code Rendering Library
 │   ├── qrcode_tool.js             # QR-Code Werkzeug Logik
+│   ├── shortener_tool.js          # Link-Kürzer (mrgoldsmitt.work/<suffix>, Auth-gesichert)
 │   ├── digiboard/                 # Digiboard Tafel-Widgets (Uhr, Timer, Ampel, Notizen, etc.)
 │   └── fastbuzz/                  # Fastbuzz Live-Quiz (Icons, Store, Audio, Realtime, Host, Player, App)
 ├── css/
@@ -143,6 +153,7 @@ lerntoolbox/
         ├── auth/                  # Register, Login, Me, Logout, Tokens Logik
         ├── projects/              # CRUD Endpunkte für Cloud-Projekte
         ├── fastbuzz/              # Quiz-CRUD, Katalog, Clone & Session/WS-Proxy
+        ├── shortlinks/            # Geschützte API für mrgoldsmitt.work-Kurzlinks
         └── utils.js               # Hilfsfunktionen (Hashing, UUIDs, Session- & Token-Check)
 ```
 
@@ -196,6 +207,46 @@ Wenn du als KI an diesem Repository arbeitest, halte dich an folgende Regeln:
 ---
 
 ## 9. Changelog
+
+### Version 0.15.6 (2026-12-19)
+- **Pomodoro-Timer überarbeitet & gehärtet (`index.html`, `style.css`, `script.js`):** Umstellung auf driftfreies Zeitstempel-Tracking (`Date.now()`) statt reinem `setInterval`-Zähler, automatische Synchronisierung beim Tab-Wechsel (`visibilitychange`), korrigiertes Wake-Lock-Handling, sichere `localStorage`- & Eingabe-Validierung ohne `NaN`-Risiko, Erhalt des Timer-Zustands beim Tool-Wechsel, einheitlicher SVG-Play/Pause-Button nach Phasenende sowie bereinigte Fortschrittsring-Styles inkl. grüner Pausen-Farbe.
+- **Neuer Punkt-Indikator & wachsende Tomatenpflanze:** Die laufende Tomate auf dem Kreis wurde durch einen schlichten Punkt ersetzt. Unterhalb des Timers verschrumpeln die Tomaten während der Arbeitsphase (Farbe, braune Flecken, Falten, Schrumpfen) und in der Pause wächst aus der Pflanze ein neuer Stängel mit steigender Anzahl Tomaten (1 → 2 → 3 …; in der langen Pause startet eine frische Pflanze für den nächsten Zyklus).
+- **PWA-Cache (`sw.js`):** Service-Worker-Cache auf `lerntoolbox-v45` aktualisiert.
+
+### Version 0.15.5 (2026-12-15)
+- **Finaler Fix Unterschriftsfeld & Browser-E2E-Verifikation (`script.js`, `index.html`):** Bedingungsloses `redrawSignatureCanvas()` in `clearSignature()` nach `ensureSignatureCanvasReady()`, normalisierte Live-Koordinaten in `drawLiveSegment()` und `endSignatureStroke()` sowie `ontouchstart="event.stopPropagation()"` am Löschen-Button. Vollständig über 10 automatisierte Headless-Chrome-E2E-Checks (Maus, Touch, Stift/Pen, Einzel-Tippen, Foldable/Tablet-Resize, Loslassen außerhalb des Canvas, direkter Reload) verifiziert.
+- **PWA-Cache (`sw.js`):** Service-Worker-Cache auf `lerntoolbox-v44` aktualisiert.
+
+### Version 0.15.4 (2026-12-15)
+- **Sofortige & gehärtete Unterschrifts-Initialisierung (`script.js`):** Synchrones `ensureSignatureCanvasReady()` in `initSignaturePad()`, `pointerdown`, `pointermove` und `clearSignature()`, direkte Mit-Initialisierung beim App-Start, `-Infinity`-Initialisierung für `lastSignaturePenTime`, entschärfte Touch-Breitenprüfung (`> 100`), Schutz vor fehlerhaften `(0,0)`-Coalesced-Events sowie `window`-Fallbacks für `pointerup`/`pointercancel` statt frühem `lostpointercapture`-Abbruch.
+- **PWA-Cache (`sw.js`):** Service-Worker-Cache auf `lerntoolbox-v45` aktualisiert.
+
+### Version 0.15.3 (2026-12-15)
+- **Fix Unterschriftsfeld nach „Löschen“ (`script.js`, `style.css`, `index.html`):** Fehler behoben, bei dem das Canvas nach `clearSignature()` keine erneute Unterschrift mehr anzeigte/annahm (`desynchronized: true` entfernt, expliziter `dpr`-Transform-Reset in `redrawSignatureCanvas()`, vollständiger Pointer-Capture-/Cooldown-Reset und `resizeSignatureCanvas()` in `clearSignature()`, `display: none` statt `opacity: 0` für `.signature-pad-hint` sowie `onpointerdown="event.stopPropagation()"` am Löschen-Button).
+- **PWA-Cache (`sw.js`):** Service-Worker-Cache auf `lerntoolbox-v45` aktualisiert.
+
+### Version 0.15.2 (2026-12-15)
+- **Geräteübergreifendes Unterschriftsfeld (`index.html`, `style.css`, `script.js`, `js/webuntis-drawer.js`):** Vollständige Überarbeitung der digitalen Unterschrift im Entschuldigungs-Tool auf Basis von Pointer Events (inkl. `getCoalescedEvents()` und `setPointerCapture`), HiDPI-Skalierung (`devicePixelRatio`), normalisierten Koordinaten mit automatischer Neuskalierung über `ResizeObserver` (ideal für iPad/Apple Pencil, Android-Tablets mit S Pen/Stylus, Foldables wie iPhone Fold sowie Finger- und Mauseingabe), Palm Rejection, geglätteten Bézier-Kurven, 2:1-Export-Canvas (800×400) für den PDF-Export sowie Drawer-Swipe-Sperre (`data-no-drawer-swipe="true"`).
+- **PWA-Cache (`sw.js`):** Service-Worker-Cache auf `lerntoolbox-v45` aktualisiert.
+
+### Version 0.15.1 (2026-12-08)
+- **Zweifarbiges PWA-Icon & adaptives Favicon (`favicon.svg`, `icon-192.png`, `icon-512.png`, `icon-light-192.png`, `icon-light-512.png`, `manifest.json`, `manifest-light.json`, `index.html`, `offline.html`):** Neugestaltung des PWA-Icons als flache, klar erkennbare Vollflächen-Aktentasche ohne Glossy-Effekte ausschließlich in `#000000` und `#ffffff` – standardmäßig mit schwarzem Hintergrund und weißer Aktentasche sowie invertiert (weißer Hintergrund, schwarze Aktentasche) bei aktivem hellem System-Theme (`prefers-color-scheme: light`).
+- **PWA-Cache (`sw.js`):** Service-Worker-Cache auf `lerntoolbox-v45` aktualisiert (`manifest-light.json`, `favicon.svg` und helle PNG-Icons ergänzt, veralteten `favicon.png`-Eintrag bereinigt).
+
+### Version 0.15.0 (2026-12-08)
+- **Neu: Link-Kürzer (`js/shortener_tool.js`, `functions/api/shortlinks/*`, `schema.sql`, `MrGoldsmitt/Landingpage/worker.js`):** Neues Werkzeug zum Kürzen, Verwalten, Pausieren und Zählen von Links unter `https://mrgoldsmitt.work/<suffix>` (optionaler Wunsch-Suffix oder automatischer 4-stelliger Suffix, direkte QR-Code-Übergabe). Weiterleitungen auf `mrgoldsmitt.work` werden direkt am Edge über den `mrgoldsmitt`-Worker auf Basis der gemeinsamen D1-Datenbank `lerntoolbox-db` per `302`-Redirect aufgelöst.
+- **Zugriffsschutz (`functions/api/auth/me.js`, `functions/api/shortlinks/_shared.js`, `js/cloud-sync.js`, `script.js`):** Werkzeug-Navigation, Launchpad-Eintrag, Sektion und sämtliche Shortlink-API-Endpunkte sind strikt auf den autorisierten Account beschränkt und für andere/anonyme Nutzer unsichtbar bzw. mit `401`/`403` gesperrt.
+- **PWA-Cache:** Service-Worker-Cache auf `lerntoolbox-v39` aktualisiert.
+
+### Version 0.14.3 (2026-12-08)
+- **Fastbuzz-Quoten & Katalog-Schutz (`functions/api/fastbuzz/*`, `js/fastbuzz/FastbuzzStore.js`, `js/fastbuzz/FastbuzzApp.js`):** Limit auf maximal 100 eigene Fastbuzzes pro Benutzer (Server- und Client-seitig, inkl. Klonen/Import/Migration) sowie konsequente Account-Pflicht für Veröffentlichungen im öffentlichen Katalog.
+- **E-Mail-Validierung & Verifizierung (`functions/api/auth/_email.js`, `register.js`, `login.js`, `me.js`, `verify-email.js`, `resend-verification.js`, `js/cloud-sync.js`, `schema.sql`):** Strikte E-Mail-Syntaxprüfung & Normalisierung sowie Bestätigungslink-Flow über die Resend-API (`RESEND_API_KEY` / `MAIL_FROM`, Tabelle `email_verifications`, `users.email_verified`) inkl. Login-Sperre für unbestätigte Accounts und „Erneut senden“-Funktion.
+- **PWA-Cache:** Service-Worker-Cache auf `lerntoolbox-v38` aktualisiert.
+
+### Version 0.14.2 (2026-12-08)
+- **Fastbuzz Sammel-Timer (`js/fastbuzz/FastbuzzApp.js`, `css/fastbuzz.css`):** Im Editor kann das Zeitlimit nun per Klick („Auf alle“) sowie über die neue Fragen-Mehrfachauswahl („Timer-Vorlage“ für ausgewählte oder alle Fragen) gleichzeitig gesetzt werden; jede Frage zeigt ihr aktuelles Zeitlimit direkt als Badge in der Fragenliste.
+- **Robuste Quiz-Direktlinks (`script.js`, `js/fastbuzz/FastbuzzApp.js`):** Deep-Links (`?fastbuzz=PIN`, `?pin=PIN`, `?code=PIN` sowie Hash-Varianten) werden bereits vor der Auto-Save-Moduswiederherstellung ausgewertet und zusätzlich über `DOMContentLoaded`/`hashchange`/`pageshow` in `FastbuzzApp` abgesichert, sodass beim Klick auf den Link direkt die Mitspieler-Beitrittsansicht statt des Startbildschirms erscheint.
+- **PWA-Cache:** Service-Worker-Cache auf `lerntoolbox-v38` aktualisiert.
 
 ### Version 0.14.1 (2026-12-04)
 - **Wischbare Sidebar in allen Themes (`style.css`, `css/webuntis-theme.css`, `css/fastbuzz.css`, `js/webuntis-drawer.js`, `script.js`):** Das responsive Edge-Swipe-Drawer-Verhalten (`< 1024px` mit 1:1 Wischgeste vom linken Rand, proportionalem Backdrop-Dimming, mobilem Schließen-Button, `inert`-Sperre und `Escape`/Fokus-Rückführung) gilt nun einheitlich für alle 5 Themes (`light`, `dark`, `gray`, `dark-gray`, `webuntis`). Beim Durchschalten der Themes bleibt der Drawer geöffnet (`syncLayout({ preserveOpen: true })`). Desktop (`>= 1024px`) behält pro Theme sein gewohntes Verhalten (280px für klassische Themes, 250px/66px-Rail für `webuntis`).

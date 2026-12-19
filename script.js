@@ -379,6 +379,22 @@ const viewport = document.getElementById('mindmap-viewport'); // NEW
 const svgLayer = document.getElementById('mindmap-svg');
 const nodesLayer = document.getElementById('mindmap-nodes-layer');
 
+function extractFastbuzzDeepLinkPin() {
+    try {
+        const searchParams = new URLSearchParams(window.location.search || '');
+        let raw = searchParams.get('fastbuzz') || searchParams.get('pin') || searchParams.get('code') || searchParams.get('fb') || '';
+        if (!raw && window.location.hash) {
+            const h = window.location.hash.replace(/^#\/?\??/, '');
+            const hashParams = new URLSearchParams(h);
+            raw = hashParams.get('fastbuzz') || hashParams.get('pin') || hashParams.get('code') || hashParams.get('fb') || '';
+        }
+        const clean = String(raw).replace(/\D/g, '');
+        return /^\d{6}$/.test(clean) ? clean : '';
+    } catch (_) {
+        return '';
+    }
+}
+
 // --- Initialization ---
 function init() {
     initTheme();
@@ -453,16 +469,16 @@ function init() {
     const sidebarAutoSaveToggle = document.getElementById('sidebar-autosave-toggle');
     if (sidebarAutoSaveToggle) sidebarAutoSaveToggle.checked = isAutoSaveActive;
 
-    if (isAutoSaveActive) {
+    const deepLinkPin = extractFastbuzzDeepLinkPin();
+
+    if (deepLinkPin) {
+        setMode('fastbuzz', true);
+    } else if (isAutoSaveActive) {
         let loaded = false;
         if (localStorage.getItem('osi_app_state')) {
             loadAppState();
             loaded = true;
         }
-        // Force Launchpad to ALWAYS be the start screen, or just let loadAppState handle it?
-        // Wait, the user said "Diese Seite dient als Startbildschirm". So always Launchpad?
-        // Usually, apps with a dashboard open the dashboard on fresh load.
-        // I will change fallback to launchpad.
         if (!loaded) setMode('launchpad', true);
     } else {
         setMode('launchpad', true); // Only if no load
@@ -477,18 +493,15 @@ function init() {
     // Initialize Excuse Toggle
     const excuseTimeUnitToggle = document.getElementById('excuse-time-unit-toggle');
     if (excuseTimeUnitToggle) toggleExcuseTimeUnit(excuseTimeUnitToggle.checked);
+    if (typeof initSignaturePad === 'function') initSignaturePad();
 
-    // Deep-link support for Fastbuzz Join (?fastbuzz=123456 or ?pin=123456)
-    try {
-        const urlParams = new URLSearchParams(window.location.search);
-        const fbPin = (urlParams.get('fastbuzz') || urlParams.get('pin') || '').trim();
-        if (/^\d{6}$/.test(fbPin)) {
-            setMode('fastbuzz', true);
-            if (window.fastbuzzApp && typeof window.fastbuzzApp.openJoinWithPin === 'function') {
-                window.fastbuzzApp.openJoinWithPin(fbPin);
-            }
+    // Deep-link support for Fastbuzz Join (?fastbuzz=123456, ?pin=123456, or #fastbuzz=123456)
+    if (deepLinkPin) {
+        setMode('fastbuzz', true);
+        if (window.fastbuzzApp && typeof window.fastbuzzApp.openJoinWithPin === 'function') {
+            window.fastbuzzApp.openJoinWithPin(deepLinkPin);
         }
-    } catch (_) {}
+    }
 }
 
 function toggleAutoSave(active) {
@@ -518,8 +531,9 @@ function saveAppState() {
         ? window.digiboardApp.getSerializedState()
         : (Array.isArray(window.__pendingDigiboardState) ? window.__pendingDigiboardState : null);
 
+    const canUseShortener = typeof currentUser !== 'undefined' && currentUser && currentUser.canUseShortener === true;
     const state = {
-        currentMode,
+        currentMode: (currentMode === 'shortener' && !canUseShortener) ? 'launchpad' : currentMode,
         mindmap: {
             nodes,
             connections,
@@ -1434,6 +1448,13 @@ function updateThemeIcons(theme) {
 }
 
 function setMode(mode, silent = false) {
+    if (mode === 'shortener') {
+        const canUseShortener = typeof currentUser !== 'undefined' && currentUser && currentUser.canUseShortener === true;
+        if (!silent && !canUseShortener) {
+            mode = 'launchpad';
+        }
+    }
+
     currentMode = mode;
 
     // Sidebar Active States
@@ -1498,6 +1519,11 @@ function setMode(mode, silent = false) {
         initPomodoro();
     } else if (mode === 'qrcode') {
         document.getElementById('qrcode-section').classList.add('active');
+    } else if (mode === 'shortener') {
+        document.getElementById('shortener-section').classList.add('active');
+        if (window.shortenerTool && typeof window.shortenerTool.onActivate === 'function') {
+            window.shortenerTool.onActivate();
+        }
     } else if (mode === 'prompt') {
         document.getElementById('prompt-section').classList.add('active');
     } else if (mode === 'digiboard') {
@@ -4908,131 +4934,241 @@ function importFlashcardsXML(input) {
         }
 
         // --- Pomodoro Timer Logic ---
+        const POMO_DEFAULTS = {
+            work: 25,
+            shortBreak: 5,
+            longBreak: 15,
+            rounds: 4,
+            autoStart: false,
+            visualAlarm: false
+        };
+
+        const POMO_PLAY_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+        const POMO_PAUSE_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+
         let pomoState = {
+            initialized: false,
             timer: null,
-            timeLeft: 25 * 60,
+            endTimestamp: null,
+            remainingMs: POMO_DEFAULTS.work * 60 * 1000,
+            timeLeft: POMO_DEFAULTS.work * 60,
             isRunning: false,
             phase: 'work', // 'work', 'shortBreak', 'longBreak'
             round: 1,
-            settings: {
-                work: 25,
-                shortBreak: 5,
-                longBreak: 15,
-                rounds: 4,
-                autoStart: false,
-                visualAlarm: false
-            },
-            wakeLock: null
+            settings: { ...POMO_DEFAULTS },
+            wakeLock: null,
+            wakeLockPending: false,
+            visualAlarmTimeout: null,
+            lastPlantKey: ''
         };
 
-        function initPomodoro() {
-            loadPomodoroSettings();
-            updateTimerDisplay();
-            renderTomatoes();
+        function clampPomoInt(value, min, max, fallback) {
+            const num = parseInt(value, 10);
+            if (!Number.isFinite(num)) return fallback;
+            return Math.min(max, Math.max(min, num));
         }
 
-        function loadPomodoroSettings() {
-            const saved = localStorage.getItem('osi_pomo_settings');
-            if (saved) {
-                const parsed = JSON.parse(saved);
-                // Merge with defaults to ensure new keys exist
-                pomoState.settings = { ...pomoState.settings, ...parsed };
-            }
-            // Update inputs
+        function getPomoPhaseDurationSec(phase = pomoState.phase) {
+            if (phase === 'work') return Math.max(60, pomoState.settings.work * 60);
+            if (phase === 'shortBreak') return Math.max(60, pomoState.settings.shortBreak * 60);
+            return Math.max(60, pomoState.settings.longBreak * 60);
+        }
+
+        function setPomoStartBtnState(running) {
+            const btn = document.getElementById('pomo-start-btn');
+            if (!btn) return;
+            btn.innerHTML = running ? POMO_PAUSE_ICON : POMO_PLAY_ICON;
+            btn.title = running ? 'Pause' : 'Start';
+            btn.setAttribute('aria-label', running ? 'Timer pausieren' : 'Timer starten');
+        }
+
+        function syncPomoSettingsInputs() {
             const elWork = document.getElementById('pomo-work-time');
             const elShort = document.getElementById('pomo-short-break');
             const elLong = document.getElementById('pomo-long-break');
             const elRounds = document.getElementById('pomo-rounds');
             const elAuto = document.getElementById('pomo-auto-start');
+            const elVisual = document.getElementById('pomo-visual-alarm');
 
             if (elWork) elWork.value = pomoState.settings.work;
             if (elShort) elShort.value = pomoState.settings.shortBreak;
             if (elLong) elLong.value = pomoState.settings.longBreak;
             if (elRounds) elRounds.value = pomoState.settings.rounds;
-            if (elRounds) elRounds.value = pomoState.settings.rounds;
-            if (elAuto) elAuto.checked = pomoState.settings.autoStart;
-            const elVisual = document.getElementById('pomo-visual-alarm');
-            if (elVisual) elVisual.checked = pomoState.settings.visualAlarm;
+            if (elAuto) elAuto.checked = Boolean(pomoState.settings.autoStart);
+            if (elVisual) elVisual.checked = Boolean(pomoState.settings.visualAlarm);
+        }
+
+        function initPomodoro() {
+            if (!pomoState.initialized) {
+                loadPomodoroSettings();
+                const durationSec = getPomoPhaseDurationSec('work');
+                pomoState.timeLeft = durationSec;
+                pomoState.remainingMs = durationSec * 1000;
+                pomoState.initialized = true;
+            } else {
+                syncPomoSettingsInputs();
+            }
+            setPomoStartBtnState(pomoState.isRunning);
+            updateTimerDisplay({ skipTransition: true });
+            renderTomatoes();
+            updateIndicatorVisuals();
+        }
+
+        function loadPomodoroSettings() {
+            try {
+                const saved = localStorage.getItem('osi_pomo_settings');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && typeof parsed === 'object') {
+                        pomoState.settings = {
+                            work: clampPomoInt(parsed.work, 1, 60, POMO_DEFAULTS.work),
+                            shortBreak: clampPomoInt(parsed.shortBreak, 1, 30, POMO_DEFAULTS.shortBreak),
+                            longBreak: clampPomoInt(parsed.longBreak, 5, 60, POMO_DEFAULTS.longBreak),
+                            rounds: clampPomoInt(parsed.rounds, 1, 12, POMO_DEFAULTS.rounds),
+                            autoStart: Boolean(parsed.autoStart),
+                            visualAlarm: Boolean(parsed.visualAlarm)
+                        };
+                    }
+                }
+            } catch (err) {
+                console.warn('Pomodoro-Einstellungen konnten nicht geladen werden, nutze Standardwerte:', err);
+                pomoState.settings = { ...POMO_DEFAULTS };
+            }
+            syncPomoSettingsInputs();
         }
 
         function savePomodoroSettings() {
-            pomoState.settings.work = parseInt(document.getElementById('pomo-work-time').value);
-            pomoState.settings.shortBreak = parseInt(document.getElementById('pomo-short-break').value);
-            pomoState.settings.longBreak = parseInt(document.getElementById('pomo-long-break').value);
-            pomoState.settings.rounds = parseInt(document.getElementById('pomo-rounds').value);
-            pomoState.settings.autoStart = document.getElementById('pomo-auto-start').checked;
-            pomoState.settings.visualAlarm = document.getElementById('pomo-visual-alarm').checked;
+            const elWork = document.getElementById('pomo-work-time');
+            const elShort = document.getElementById('pomo-short-break');
+            const elLong = document.getElementById('pomo-long-break');
+            const elRounds = document.getElementById('pomo-rounds');
+            const elAuto = document.getElementById('pomo-auto-start');
+            const elVisual = document.getElementById('pomo-visual-alarm');
 
-            localStorage.setItem('osi_pomo_settings', JSON.stringify(pomoState.settings));
+            pomoState.settings = {
+                work: clampPomoInt(elWork ? elWork.value : null, 1, 60, pomoState.settings.work),
+                shortBreak: clampPomoInt(elShort ? elShort.value : null, 1, 30, pomoState.settings.shortBreak),
+                longBreak: clampPomoInt(elLong ? elLong.value : null, 5, 60, pomoState.settings.longBreak),
+                rounds: clampPomoInt(elRounds ? elRounds.value : null, 1, 12, pomoState.settings.rounds),
+                autoStart: elAuto ? Boolean(elAuto.checked) : pomoState.settings.autoStart,
+                visualAlarm: elVisual ? Boolean(elVisual.checked) : pomoState.settings.visualAlarm
+            };
+
+            syncPomoSettingsInputs();
+
+            try {
+                localStorage.setItem('osi_pomo_settings', JSON.stringify(pomoState.settings));
+            } catch (err) {
+                console.warn('Pomodoro-Einstellungen konnten nicht gespeichert werden:', err);
+            }
             closePomodoroSettings();
 
-            // Reset timer if not running, to apply new settings
+            // Reset timer if not running, to apply new settings immediately
             if (!pomoState.isRunning) {
                 resetPomodoro();
+            } else {
+                updateTimerDisplay();
+                renderTomatoes();
+                updateIndicatorVisuals();
             }
         }
 
         function openPomodoroSettings() {
-            document.getElementById('pomodoro-settings-modal').style.display = 'flex';
+            syncPomoSettingsInputs();
+            const modal = document.getElementById('pomodoro-settings-modal');
+            if (modal) modal.style.display = 'flex';
         }
 
         function closePomodoroSettings() {
-            document.getElementById('pomodoro-settings-modal').style.display = 'none';
+            const modal = document.getElementById('pomodoro-settings-modal');
+            if (modal) modal.style.display = 'none';
         }
 
         // Global Audio Context
         let audioCtx = null;
 
         function initAudio() {
-            if (!audioCtx) {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (AudioContext) {
-                    audioCtx = new AudioContext();
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        audioCtx = new AudioContext();
+                    }
                 }
-            }
-            if (audioCtx && audioCtx.state === 'suspended') {
-                audioCtx.resume();
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+            } catch (err) {
+                console.warn('AudioContext konnte nicht initialisiert werden:', err);
             }
         }
 
         // Wake Lock API
         async function requestWakeLock() {
+            if (!pomoState.isRunning || pomoState.wakeLock || pomoState.wakeLockPending) return;
+            if (!('wakeLock' in navigator) || !navigator.wakeLock) return;
+            pomoState.wakeLockPending = true;
             try {
-                if ('wakeLock' in navigator) {
-                    pomoState.wakeLock = await navigator.wakeLock.request('screen');
-                    pomoState.wakeLock.addEventListener('release', () => {
-                        console.log('Wake Lock released');
-                        pomoState.wakeLock = null;
-                    });
-                    console.log('Wake Lock active');
+                const sentinel = await navigator.wakeLock.request('screen');
+                // Timer may have been stopped while awaiting the lock
+                if (!pomoState.isRunning) {
+                    sentinel.release().catch(() => {});
+                    return;
                 }
+                pomoState.wakeLock = sentinel;
+                sentinel.addEventListener('release', () => {
+                    if (pomoState.wakeLock === sentinel) {
+                        pomoState.wakeLock = null;
+                    }
+                });
             } catch (err) {
-                console.error(`${err.name}, ${err.message}`);
+                // Ignored quietly on unsupported/unfocused states
+                console.warn('Wake Lock nicht verfügbar:', err && err.name ? err.name : err);
+            } finally {
+                pomoState.wakeLockPending = false;
             }
         }
 
         function releaseWakeLock() {
             if (pomoState.wakeLock) {
-                pomoState.wakeLock.release();
+                const sentinel = pomoState.wakeLock;
                 pomoState.wakeLock = null;
+                sentinel.release().catch(() => {});
             }
         }
 
-        // Re-request wake lock on visibility change
-        document.addEventListener('visibilitychange', async () => {
-            if (pomoState.wakeLock !== null && document.visibilityState === 'visible') {
+        // Sync timer accuracy and re-acquire wake lock when returning to tab
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && pomoState.isRunning) {
+                pomoTick();
                 requestWakeLock();
             }
         });
 
-        function togglePomodoro() {
-            const btn = document.getElementById('pomo-start-btn');
-            if (pomoState.isRunning) {
+        function clearPomoInterval() {
+            if (pomoState.timer !== null) {
                 clearInterval(pomoState.timer);
-                pomoState.isRunning = false;
-                releaseWakeLock();
-                // Set Play Icon
-                if (btn) btn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+                pomoState.timer = null;
+            }
+        }
+
+        function pauseTimer() {
+            if (pomoState.endTimestamp !== null) {
+                pomoState.remainingMs = Math.max(0, pomoState.endTimestamp - Date.now());
+                pomoState.timeLeft = Math.ceil(pomoState.remainingMs / 1000);
+            }
+            clearPomoInterval();
+            pomoState.endTimestamp = null;
+            pomoState.isRunning = false;
+            releaseWakeLock();
+            setPomoStartBtnState(false);
+            updateTimerDisplay();
+            updateIndicatorVisuals();
+        }
+
+        function togglePomodoro() {
+            if (pomoState.isRunning) {
+                pauseTimer();
             } else {
                 startTimer();
             }
@@ -5041,362 +5177,460 @@ function importFlashcardsXML(input) {
         function startTimer() {
             if (pomoState.isRunning) return;
 
-            // Initialize Audio on user interaction
             initAudio();
 
-            // Request Wake Lock
-            requestWakeLock();
+            if (!Number.isFinite(pomoState.remainingMs) || pomoState.remainingMs <= 0) {
+                const fallbackSec = getPomoPhaseDurationSec();
+                pomoState.remainingMs = (pomoState.timeLeft > 0 ? pomoState.timeLeft : fallbackSec) * 1000;
+            }
 
-            pomoState.timer = setInterval(pomoTick, 1000);
+            clearPomoInterval();
             pomoState.isRunning = true;
+            pomoState.endTimestamp = Date.now() + pomoState.remainingMs;
+            pomoState.timer = setInterval(pomoTick, 250);
 
-            // Set Pause Icon
-            const btn = document.getElementById('pomo-start-btn');
-            if (btn) btn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+            requestWakeLock();
+            setPomoStartBtnState(true);
+            pomoTick();
         }
 
         function resetPomodoro() {
-            clearInterval(pomoState.timer);
+            clearPomoInterval();
+            pomoState.endTimestamp = null;
             pomoState.isRunning = false;
             releaseWakeLock();
+
             pomoState.phase = 'work';
             pomoState.round = 1;
-            pomoState.timeLeft = pomoState.settings.work * 60;
+            const durationSec = getPomoPhaseDurationSec('work');
+            pomoState.timeLeft = durationSec;
+            pomoState.remainingMs = durationSec * 1000;
+            pomoState.lastPlantKey = '';
 
-            pomoState.timeLeft = pomoState.settings.work * 60;
-
-            // Reset Icon
-            const btn = document.getElementById('pomo-start-btn');
-            if (btn) btn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
-
-            updateTimerDisplay();
-            renderTomatoes(); // Used to initialize single tomato
-            updateTimerDisplay();
-            renderTomatoes(); // Used to initialize single tomato
-            updateIndicatorVisuals(); // Reset visuals
+            setPomoStartBtnState(false);
+            updateTimerDisplay({ skipTransition: true });
+            renderTomatoes();
+            updateIndicatorVisuals();
         }
 
         function pomoTick() {
-            if (pomoState.timeLeft > 0) {
-                pomoState.timeLeft--;
-                updateTimerDisplay();
+            if (!pomoState.isRunning) return;
+
+            if (pomoState.endTimestamp === null) {
+                pomoState.endTimestamp = Date.now() + Math.max(0, pomoState.remainingMs);
+            }
+
+            const remainingMs = Math.max(0, pomoState.endTimestamp - Date.now());
+            pomoState.remainingMs = remainingMs;
+            pomoState.timeLeft = Math.ceil(remainingMs / 1000);
+
+            if (remainingMs <= 0) {
+                completePomoPhase();
+            } else {
                 updateTimerDisplay();
                 updateIndicatorVisuals();
-            } else {
-                // Phase Complete
-                completePomoPhase();
             }
         }
 
-        function updateTimerDisplay() {
-            const minutes = Math.floor(pomoState.timeLeft / 60);
-            const seconds = pomoState.timeLeft % 60;
+        function updateTimerDisplay(options = {}) {
+            const safeTimeLeft = Number.isFinite(pomoState.timeLeft) ? Math.max(0, pomoState.timeLeft) : 0;
+            const minutes = Math.floor(safeTimeLeft / 60);
+            const seconds = safeTimeLeft % 60;
             const timerDisplay = document.getElementById('pomo-timer');
             if (timerDisplay) {
-                timerDisplay.innerText = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
             }
 
-            let phaseText = '';
-            if (pomoState.phase === 'work') phaseText = 'Arbeitsphase';
-            else if (pomoState.phase === 'shortBreak') phaseText = 'Kurze Pause';
-            else phaseText = 'Lange Pause';
+            let phaseText = 'Arbeitsphase';
+            if (pomoState.phase === 'shortBreak') phaseText = 'Kurze Pause';
+            else if (pomoState.phase === 'longBreak') phaseText = 'Lange Pause';
 
             const phaseLabel = document.getElementById('pomo-phase-label');
-            if (phaseLabel) phaseLabel.innerText = phaseText;
+            if (phaseLabel) phaseLabel.textContent = phaseText;
+
+            const container = document.getElementById('pomo-container');
+            if (container) container.setAttribute('data-phase', pomoState.phase);
 
             const roundDisplay = document.getElementById('pomo-round-display');
-            if (roundDisplay) roundDisplay.innerText = `Runde ${pomoState.round} von ${pomoState.settings.rounds}`;
+            if (roundDisplay) {
+                roundDisplay.textContent = `Runde ${pomoState.round} von ${pomoState.settings.rounds}`;
+            }
 
             // Update Ring Progress
             const circle = document.querySelector('.progress-ring__circle');
+            const wrapper = document.getElementById('pomo-indicator-wrapper');
             if (circle) {
-                const radius = circle.r.baseVal.value;
+                const baseR = circle.r && circle.r.baseVal ? circle.r.baseVal.value : 0;
+                const radius = baseR > 0 ? baseR : (parseFloat(circle.getAttribute('r')) || 140);
                 const circumference = radius * 2 * Math.PI;
-
-                // Initialize if not set
-                if (!circle.style.strokeDasharray) {
-                    circle.style.strokeDasharray = `${circumference} ${circumference}`;
-                }
-
-                let totalTime;
-                if (pomoState.phase === 'work') totalTime = pomoState.settings.work * 60;
-                else if (pomoState.phase === 'shortBreak') totalTime = pomoState.settings.shortBreak * 60;
-                else totalTime = pomoState.settings.longBreak * 60;
-
-                // CCW Emptying Logic (Revised):
-                // 1. We removed scaleX(-1) in CSS.
-                // 2. SVG Circle `rotate(-90deg)` starts at 12 o'clock and draws Clockwise (12->1->2).
-                // 3. We want the "Solid" part to shrink as time passes. 
-                //    Solid part represents Remaining Time? 
-                //    If Time=Full, Line=Full (0 to 360).
-                //    If Time=75%, Line=75% (0 to 270 CW). 
-                //    Gap runs from 270 to 360 (9 o'clock to 12 o'clock).
-                //    Tomato should be at 270 (9 o'clock).
-                //    Movement: 12->9->6->3. This is CCW.
-                //    Visual: Timer empties by "eating" the tail CCW?
-                //    Actually, if line is 0->270 CW. The "End" is at 270.
-                //    As time reduces (75% -> 50%), Line becomes 0->180 CW.
-                //    End moves 270 -> 180. That is CCW movement (9 -> 6).
-                //    This matches "Tomate läuft gegen den Uhrzeigersinn".
-
-                const fraction = pomoState.timeLeft / totalTime;
+                const totalMs = getPomoPhaseDurationSec() * 1000;
+                const currentMs = Number.isFinite(pomoState.remainingMs) ? pomoState.remainingMs : safeTimeLeft * 1000;
+                const fraction = Math.min(1, Math.max(0, currentMs / totalMs));
                 const visibleLength = circumference * fraction;
 
+                if (options.skipTransition) {
+                    circle.classList.add('no-transition');
+                    if (wrapper) wrapper.classList.add('no-transition');
+                }
+
                 circle.style.strokeDasharray = `${visibleLength} ${circumference}`;
-                circle.style.strokeDashoffset = 0; // Start drawing from 12 straight away
+                circle.style.strokeDashoffset = '0';
 
-                // Rotate Indicator Wrapper
-                const wrapper = document.getElementById('pomo-indicator-wrapper');
+                // Rotate Indicator Wrapper so dot tracks the end of the ring CCW (12 -> 9 -> 6 -> 3 -> 12)
                 if (wrapper) {
-                    // Tomato Position:
-                    // It should be at the END of the visible line.
-                    // Visible line ends at `fraction * 360` degrees CW from 12.
                     const angle = fraction * 360;
-
-                    // Standard CSS rotation is CW.
-                    // We want to rotate to `angle`.
                     wrapper.style.transform = `rotate(${angle}deg)`;
+                }
+
+                if (options.skipTransition) {
+                    // Force reflow before re-enabling transitions
+                    void circle.getBoundingClientRect();
+                    circle.classList.remove('no-transition');
+                    if (wrapper) wrapper.classList.remove('no-transition');
                 }
             }
         }
 
         function completePomoPhase() {
-            clearInterval(pomoState.timer);
+            clearPomoInterval();
+            pomoState.endTimestamp = null;
             pomoState.isRunning = false;
-            releaseWakeLock(); // Release lock when finished (or keep it if auto-start? Let's release and re-request)
+            releaseWakeLock();
 
-            playAlarm(); // Audio
+            playAlarm();
             if (pomoState.settings.visualAlarm) {
                 triggerVisualAlarm();
             }
 
             if (pomoState.phase === 'work') {
-                // Work finished
                 if (pomoState.round >= pomoState.settings.rounds) {
                     pomoState.phase = 'longBreak';
-                    pomoState.timeLeft = pomoState.settings.longBreak * 60;
                 } else {
                     pomoState.phase = 'shortBreak';
-                    pomoState.timeLeft = pomoState.settings.shortBreak * 60;
                 }
             } else {
-                // Break finished
                 if (pomoState.phase === 'longBreak') {
-                    // Full cycle done, reset to round 1
                     pomoState.round = 1;
                 } else {
                     pomoState.round++;
                 }
                 pomoState.phase = 'work';
-                pomoState.timeLeft = pomoState.settings.work * 60;
             }
 
-            document.getElementById('pomo-start-btn').innerText = '▶ Start';
-            updateTimerDisplay();
-            renderTomatoes(); // Re-render for new state (growth/fresh tomatoes)
+            const durationSec = getPomoPhaseDurationSec();
+            pomoState.timeLeft = durationSec;
+            pomoState.remainingMs = durationSec * 1000;
+            pomoState.lastPlantKey = '';
 
-            // Auto Start Check
+            setPomoStartBtnState(false);
+            updateTimerDisplay({ skipTransition: true });
+            renderTomatoes();
+            updateIndicatorVisuals();
+
             if (pomoState.settings.autoStart) {
                 startTimer();
             }
         }
 
         function playAlarm() {
-            // Use global audio context
             if (!audioCtx) initAudio();
+            if (!audioCtx) return;
 
-            if (audioCtx) {
-                try {
-                    const oscillator = audioCtx.createOscillator();
-                    const gainNode = audioCtx.createGain();
+            try {
+                const now = audioCtx.currentTime;
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
 
-                    oscillator.connect(gainNode);
-                    gainNode.connect(audioCtx.destination);
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
 
-                    oscillator.type = 'sine';
-                    oscillator.frequency.setValueAtTime(440, audioCtx.currentTime); // A4
-                    oscillator.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1);
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(440, now);
+                oscillator.frequency.exponentialRampToValueAtTime(880, now + 0.12);
 
-                    gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
-                    gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+                gainNode.gain.setValueAtTime(0.12, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
 
-                    oscillator.start();
-                    oscillator.stop(audioCtx.currentTime + 0.5);
-                } catch (e) {
-                    console.error("Audio playback error:", e);
-                }
+                oscillator.start(now);
+                oscillator.stop(now + 0.55);
+            } catch (e) {
+                console.warn('Audio playback error:', e);
             }
         }
 
         function triggerVisualAlarm() {
+            if (pomoState.visualAlarmTimeout) {
+                clearTimeout(pomoState.visualAlarmTimeout);
+                pomoState.visualAlarmTimeout = null;
+            }
+            document.body.classList.remove('visual-alarm');
+            void document.body.offsetWidth;
             document.body.classList.add('visual-alarm');
-            // Remove class after animation finishes (3s assumed from CSS)
-            setTimeout(() => {
+            pomoState.visualAlarmTimeout = setTimeout(() => {
                 document.body.classList.remove('visual-alarm');
+                pomoState.visualAlarmTimeout = null;
             }, 3000);
         }
 
-        // --- Visual Tomato Logic ---
+        // --- Visual Tomato Plant / Vine Logic (below timer) ---
 
-        const SVG_TOMATO = `
-<svg viewBox="0 0 100 100" class="tomato-svg">
-    <g class="layer-plant" style="display:none; transform-origin: center bottom;">
-        <!-- Plant Stem/Leaves growing -->
-        <path d="M50 90 Q 50 50 30 30 M 50 90 Q 50 50 70 30" stroke="#4ade80" stroke-width="5" fill="none" />
-        <circle cx="30" cy="30" r="5" fill="#4ade80" />
-        <circle cx="70" cy="30" r="5" fill="#4ade80" />
-    </g>
-    <g class="layer-tomato" style="transform-origin: center bottom;">
-        <path d="M50 10 C 20 10 5 30 5 55 C 5 85 25 95 50 95 C 75 95 95 85 95 55 C 95 30 80 10 50 10" fill="#ef4444" />
-        <!-- Brown Spots (Hidden initially) -->
-        <g class="brown-spots" style="opacity: 0;">
-             <circle cx="30" cy="40" r="5" fill="#5D4037" opacity="0.6" filter="blur(1px)"/>
-             <circle cx="70" cy="60" r="7" fill="#5D4037" opacity="0.7" filter="blur(2px)"/>
-             <ellipse cx="50" cy="80" rx="10" ry="5" fill="#3E2723" opacity="0.8" filter="blur(2px)"/>
-        </g>
-        <path d="M50 10 L 50 5 M 40 10 L 40 0 M 60 10 L 60 0" stroke="#166534" stroke-width="3" />
-        <path d="M50 10 Q 30 5 25 15 M 50 10 Q 70 5 75 15" fill="none" stroke="#166534" stroke-width="3" />
-    </g>
-    <g class="layer-seeds" style="display:none;">
-        <circle cx="40" cy="50" r="3" fill="#fbbf24" />
-        <circle cx="60" cy="50" r="3" fill="#fbbf24" />
-        <circle cx="50" cy="65" r="3" fill="#fbbf24" />
-        <circle cx="50" cy="40" r="3" fill="#fbbf24" />
-        <path d="M30 80 Q 50 90 70 80" stroke="#78350f" stroke-width="2" fill="none" opacity="0.5"/>
-    </g>
-</svg>
-`;
+        function getPomoTomatoLayout(count) {
+            const safeCount = Math.max(1, Math.min(12, Math.round(count)));
+            const baseX = 210;
+            const soilY = 108;
+            const span = Math.min(340, Math.max(0, (safeCount - 1) * 58));
+            const startX = baseX - span / 2;
+            const radius = safeCount <= 3 ? 19 : (safeCount <= 6 ? 16 : (safeCount <= 9 ? 13 : 11));
+            const items = [];
 
-        function renderTomatoes() {
-            const div = document.getElementById('pomo-indicator-tomato');
-            if (!div) return;
-            div.innerHTML = SVG_TOMATO;
-
-            // Initial State - Fresh
-            const tomatoLayer = div.querySelector('.layer-tomato');
-            if (tomatoLayer) {
-                tomatoLayer.style.display = 'block';
-                tomatoLayer.style.transform = 'scale(1)';
-                tomatoLayer.style.opacity = '1';
-                tomatoLayer.style.filter = 'none';
-                const spots = tomatoLayer.querySelector('.brown-spots');
-                if (spots) spots.style.opacity = '0';
+            for (let i = 0; i < safeCount; i++) {
+                const t = safeCount === 1 ? 0.5 : i / (safeCount - 1);
+                const x = safeCount === 1 ? baseX : startX + i * (span / (safeCount - 1));
+                // Gentle arch so side tomatoes hang slightly lower than center ones
+                const arch = safeCount === 1 ? 0 : Math.pow((t - 0.5) * 2, 2) * 14;
+                const y = 50 + arch;
+                items.push({ x, y, r: radius });
             }
 
-            // Hide others
-            const seedLayer = div.querySelector('.layer-seeds');
-            if (seedLayer) seedLayer.style.display = 'none';
-            const plantLayer = div.querySelector('.layer-plant');
-            if (plantLayer) plantLayer.style.display = 'none';
+            return { baseX, soilY, items };
+        }
+
+        function buildPomoTomatoMarkup(item, idSuffix, isRottenBase) {
+            const { x, y, r } = item;
+            const spotFilter = isRottenBase ? 'opacity: 0.92;' : 'opacity: 0;';
+            const wrinkleStyle = isRottenBase ? 'opacity: 0.65;' : 'opacity: 0;';
+            const rotClass = isRottenBase ? ' tomato-rotten-static' : '';
+            return `
+                <g class="tomato-unit${rotClass}" data-index="${idSuffix}" transform="translate(${x.toFixed(1)}, ${y.toFixed(1)})">
+                    <g class="tomato-body-wrap">
+                        <!-- Tomato body -->
+                        <ellipse cx="0" cy="2" rx="${(r * 1.08).toFixed(1)}" ry="${(r * 0.96).toFixed(1)}" fill="#ef4444" />
+                        <!-- Highlight -->
+                        <ellipse class="tomato-gloss" cx="${(-r * 0.34).toFixed(1)}" cy="${(-r * 0.24).toFixed(1)}" rx="${(r * 0.28).toFixed(1)}" ry="${(r * 0.16).toFixed(1)}" fill="rgba(255,255,255,0.38)" transform="rotate(-24 ${(-r * 0.34).toFixed(1)} ${(-r * 0.24).toFixed(1)})" />
+                        <!-- Shriveling wrinkles -->
+                        <g class="tomato-wrinkles" style="${wrinkleStyle}" stroke="#5c2119" stroke-width="1.3" fill="none" stroke-linecap="round">
+                            <path d="M ${(-r * 0.45).toFixed(1)} ${(-r * 0.15).toFixed(1)} Q ${(-r * 0.25).toFixed(1)} ${(r * 0.22).toFixed(1)} ${(-r * 0.38).toFixed(1)} ${(r * 0.62).toFixed(1)}" />
+                            <path d="M ${(r * 0.12).toFixed(1)} ${(-r * 0.3).toFixed(1)} Q ${(r * 0.22).toFixed(1)} ${(r * 0.2).toFixed(1)} ${(r * 0.08).toFixed(1)} ${(r * 0.68).toFixed(1)}" />
+                            <path d="M ${(r * 0.5).toFixed(1)} ${(-r * 0.05).toFixed(1)} Q ${(r * 0.42).toFixed(1)} ${(r * 0.3).toFixed(1)} ${(r * 0.56).toFixed(1)} ${(r * 0.58).toFixed(1)}" />
+                        </g>
+                        <!-- Brown spots -->
+                        <g class="brown-spots" style="${spotFilter}">
+                            <circle cx="${(-r * 0.32).toFixed(1)}" cy="${(r * 0.18).toFixed(1)}" r="${(r * 0.22).toFixed(1)}" fill="#5D4037" opacity="0.72" />
+                            <circle cx="${(r * 0.34).toFixed(1)}" cy="${(r * 0.32).toFixed(1)}" r="${(r * 0.26).toFixed(1)}" fill="#4E342E" opacity="0.78" />
+                            <ellipse cx="0" cy="${(r * 0.62).toFixed(1)}" rx="${(r * 0.36).toFixed(1)}" ry="${(r * 0.18).toFixed(1)}" fill="#3E2723" opacity="0.78" />
+                        </g>
+                        <!-- Calyx leaves & stem attachment -->
+                        <g class="tomato-calyx">
+                            <path d="M 0 ${(-r * 0.85).toFixed(1)} Q ${(-r * 0.38).toFixed(1)} ${(-r * 1.12).toFixed(1)} ${(-r * 0.55).toFixed(1)} ${(-r * 0.62).toFixed(1)}" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" />
+                            <path d="M 0 ${(-r * 0.85).toFixed(1)} Q ${(r * 0.38).toFixed(1)} ${(-r * 1.12).toFixed(1)} ${(r * 0.55).toFixed(1)} ${(-r * 0.62).toFixed(1)}" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" />
+                            <path d="M 0 ${(-r * 0.88).toFixed(1)} L 0 ${(-r * 1.25).toFixed(1)}" fill="none" stroke="#166534" stroke-width="2.6" stroke-linecap="round" />
+                        </g>
+                    </g>
+                </g>`;
+        }
+
+        function buildPomoBranchGroupMarkup(count, prefix, isRottenBase) {
+            const { baseX, soilY, items } = getPomoTomatoLayout(count);
+            const trunkTopY = 26;
+            const stemColor = isRottenBase ? '#78716c' : '#22c55e';
+            const leafColor = isRottenBase ? '#78716c' : '#4ade80';
+
+            const branches = items.map((item) => {
+                const attachY = item.y - item.r * 1.18;
+                const ctrlY = Math.min(attachY, trunkTopY) - 6;
+                return `<path class="branch-path" stroke="${stemColor}" stroke-width="3" d="M ${baseX} ${soilY - 26} Q ${baseX} ${ctrlY} ${item.x.toFixed(1)} ${attachY.toFixed(1)}" />`;
+            }).join('');
+
+            const leaves = `
+                <path class="plant-leaf" fill="${leafColor}" opacity="0.9" d="M ${baseX} ${soilY - 22} Q ${baseX - 24} ${soilY - 38} ${baseX - 30} ${soilY - 18} Q ${baseX - 14} ${soilY - 12} ${baseX} ${soilY - 22} Z" />
+                <path class="plant-leaf" fill="${leafColor}" opacity="0.9" d="M ${baseX} ${soilY - 22} Q ${baseX + 24} ${soilY - 38} ${baseX + 30} ${soilY - 18} Q ${baseX + 14} ${soilY - 12} ${baseX} ${soilY - 22} Z" />
+            `;
+
+            const tomatoes = items.map((item, idx) => buildPomoTomatoMarkup(item, `${prefix}-${idx}`, isRottenBase)).join('');
+
+            return `
+                <g class="${isRottenBase ? 'tomato-old-group' : 'tomato-new-group'}">
+                    <path class="stem-path" stroke="${stemColor}" stroke-width="4" d="M ${baseX} ${soilY} L ${baseX} ${soilY - 28}" />
+                    ${branches}
+                    ${leaves}
+                    ${tomatoes}
+                </g>`;
+        }
+
+        function getPomoPlantCounts() {
+            const maxRounds = Math.max(1, pomoState.settings.rounds || 4);
+            const currentCount = Math.max(1, Math.min(maxRounds, pomoState.round || 1));
+            if (pomoState.phase === 'work') {
+                return { currentCount, nextCount: currentCount };
+            }
+            if (pomoState.phase === 'longBreak') {
+                return { currentCount, nextCount: 1 };
+            }
+            return { currentCount, nextCount: Math.min(maxRounds, currentCount + 1) };
+        }
+
+        function renderTomatoes() {
+            const stage = document.getElementById('pomo-plant-stage');
+            if (!stage) return;
+
+            const { currentCount, nextCount } = getPomoPlantCounts();
+            const key = `${pomoState.phase}|${currentCount}|${nextCount}`;
+            if (pomoState.lastPlantKey === key && stage.querySelector('.pomo-plant-svg')) {
+                return;
+            }
+            pomoState.lastPlantKey = key;
+
+            const soilMarkup = `
+                <ellipse cx="210" cy="110" rx="165" ry="6" fill="rgba(120, 82, 48, 0.35)" />
+                <ellipse cx="210" cy="109" rx="70" ry="5" fill="rgba(120, 82, 48, 0.55)" />
+            `;
+
+            let inner = '';
+            if (pomoState.phase === 'work') {
+                inner = buildPomoBranchGroupMarkup(currentCount, 'work', false);
+            } else {
+                inner = buildPomoBranchGroupMarkup(currentCount, 'old', true)
+                    + buildPomoBranchGroupMarkup(nextCount, 'new', false);
+            }
+
+            stage.innerHTML = `<svg viewBox="0 0 420 120" class="pomo-plant-svg" role="img" aria-label="Tomatenpflanze">${soilMarkup}${inner}</svg>`;
+
+            // Precompute path lengths for smooth break-phase stem growth
+            stage.querySelectorAll('.tomato-new-group .stem-path, .tomato-new-group .branch-path').forEach((pathEl) => {
+                try {
+                    const len = pathEl.getTotalLength();
+                    pathEl.dataset.len = String(len);
+                    if (pomoState.phase !== 'work') {
+                        pathEl.style.strokeDasharray = `${len}`;
+                        pathEl.style.strokeDashoffset = `${len}`;
+                    }
+                } catch (_) {
+                    // Safe fallback if getTotalLength is unavailable
+                }
+            });
+        }
+
+        function applyShrivelToTomato(unit, amount) {
+            const p = Math.min(1, Math.max(0, amount));
+            const wrap = unit.querySelector('.tomato-body-wrap');
+            if (!wrap) return;
+
+            const saturate = 1 - p * 0.65;
+            const brightness = 1 - p * 0.32;
+            const sepia = p * 0.62;
+            wrap.style.filter = `saturate(${saturate.toFixed(3)}) brightness(${brightness.toFixed(3)}) sepia(${sepia.toFixed(3)})`;
+
+            const spots = wrap.querySelector('.brown-spots');
+            if (spots) {
+                const spotOp = p > 0.15 ? Math.min(1, (p - 0.15) / 0.6) : 0;
+                spots.style.opacity = spotOp.toFixed(3);
+            }
+
+            const wrinkles = wrap.querySelector('.tomato-wrinkles');
+            if (wrinkles) {
+                const wrinkleOp = p > 0.25 ? Math.min(0.85, (p - 0.25) / 0.55) : 0;
+                wrinkles.style.opacity = wrinkleOp.toFixed(3);
+            }
+
+            const gloss = wrap.querySelector('.tomato-gloss');
+            if (gloss) {
+                gloss.style.opacity = Math.max(0, 1 - p * 1.4).toFixed(3);
+            }
+
+            // Shrivel & slightly droop downward
+            const scaleX = 1 - p * 0.28;
+            const scaleY = 1 - p * 0.34;
+            const dropY = p * 6;
+            wrap.style.transform = `translateY(${dropY.toFixed(2)}px) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
         }
 
         function updateIndicatorVisuals() {
-            // Only animate in Work Phase? Or always? User said "Die Status-Position im Kreis soll eine kleine Tomate sein".
-            // Let's animate for work, and maybe reset or show something else for break?
-            // User didn't specify break. Let's assume fresh tomato for break or maybe coffee cup? 
-            // Stick to tomato logic for now.
+            const stage = document.getElementById('pomo-plant-stage');
+            if (!stage) return;
 
-            const div = document.getElementById('pomo-indicator-tomato');
-            if (!div) return;
+            // Ensure matching plant structure exists
+            renderTomatoes();
 
-            let totalTime;
-            if (pomoState.phase === 'work') totalTime = pomoState.settings.work * 60;
-            else if (pomoState.phase === 'shortBreak') totalTime = pomoState.settings.shortBreak * 60;
-            else totalTime = pomoState.settings.longBreak * 60;
-
-            const elapsed = totalTime - pomoState.timeLeft;
-            const progress = elapsed / totalTime; // 0 to 1
-
-            const tomatoLayer = div.querySelector('.layer-tomato');
-            if (!tomatoLayer) return;
+            const totalMs = getPomoPhaseDurationSec() * 1000;
+            const currentMs = Number.isFinite(pomoState.remainingMs) ? pomoState.remainingMs : pomoState.timeLeft * 1000;
+            const progress = Math.min(1, Math.max(0, (totalMs - currentMs) / totalMs));
 
             if (pomoState.phase === 'work') {
-                // Rotting Logic
+                const units = stage.querySelectorAll('.tomato-new-group .tomato-unit');
+                units.forEach((unit) => applyShrivelToTomato(unit, progress));
 
-                // 1. Color: Pale & Sepia
-                let saturate = 1;
-                let brightness = 1;
-                let sepia = 0;
-
-                if (progress > 0) {
-                    saturate = 1 - (progress * 0.5);
-                    brightness = 1 - (progress * 0.2);
-                    sepia = progress * 0.4;
-                }
-                tomatoLayer.style.filter = `saturate(${saturate}) brightness(${brightness}) sepia(${sepia})`;
-
-                // 2. Brown Spots
-                const spots = tomatoLayer.querySelector('.brown-spots');
-                if (spots) {
-                    let spotOp = 0;
-                    if (progress > 0.2) {
-                        spotOp = (progress - 0.2) / 0.6;
-                        if (spotOp > 1) spotOp = 1;
-                    }
-                    spots.style.opacity = spotOp;
-                }
-
-                // 3. Shrivel / Shrink
-                // Start shriveling after 30%
-                if (progress > 0.3) {
-                    const shrivel = (progress - 0.3) * 0.5; // 0 -> 0.35
-                    const scale = 1 - shrivel; // 1 -> 0.65
-                    tomatoLayer.style.transform = `scale(${scale})`; // Just shrink, don't squash/translate
-                }
+                // Gently fade stem color from green toward brownish-olive late in the phase
+                const stems = stage.querySelectorAll('.tomato-new-group .stem-path, .tomato-new-group .branch-path');
+                const stemFilter = progress > 0.25
+                    ? `saturate(${(1 - (progress - 0.25) * 0.6).toFixed(3)}) brightness(${(1 - (progress - 0.25) * 0.2).toFixed(3)})`
+                    : 'none';
+                stems.forEach((s) => { s.style.filter = stemFilter; });
             } else {
-                // Break Phase - Revive / Restore Logic
-                // Progress 0 (Start of Break) -> Should look Rotten (End of Work)
-                // Progress 1 (End of Break) -> Should look Fresh (Start of Work)
-
-                // Invert progress for "Rot" calculation to get "Healing"
-                const revProgress = 1 - progress; // Starts at 1 (Rotten), goes to 0 (Fresh)
-
-                // Reuse Rot Logic with reversed progress
-
-                // 1. Color
-                let saturate = 1;
-                let brightness = 1;
-                let sepia = 0;
-
-                if (revProgress > 0) {
-                    saturate = 1 - (revProgress * 0.5);
-                    brightness = 1 - (revProgress * 0.2);
-                    sepia = revProgress * 0.4;
-                }
-                tomatoLayer.style.filter = `saturate(${saturate}) brightness(${brightness}) sepia(${sepia})`;
-
-                // 2. Brown Spots
-                const spots = tomatoLayer.querySelector('.brown-spots');
-                if (spots) {
-                    let spotOp = 0;
-                    if (revProgress > 0.2) {
-                        spotOp = (revProgress - 0.2) / 0.6;
-                        if (spotOp > 1) spotOp = 1;
-                    }
-                    spots.style.opacity = spotOp;
+                // Break phase:
+                // 1) Old shriveled tomatoes sink and fade away (0 -> 0.40)
+                const oldGroup = stage.querySelector('.tomato-old-group');
+                if (oldGroup) {
+                    oldGroup.querySelectorAll('.tomato-unit').forEach((unit) => applyShrivelToTomato(unit, 1));
+                    const sinkP = Math.min(1, progress / 0.42);
+                    const oldOpacity = Math.max(0, 1 - sinkP);
+                    const oldScale = 1 - sinkP * 0.35;
+                    oldGroup.style.opacity = oldOpacity.toFixed(3);
+                    oldGroup.style.transform = `translateY(${(sinkP * 14).toFixed(2)}px) scale(${oldScale.toFixed(3)})`;
                 }
 
-                // 3. Shrivel / Shrink
-                if (revProgress > 0.3) {
-                    const shrivel = (revProgress - 0.3) * 0.5;
-                    const scale = 1 - shrivel;
-                    tomatoLayer.style.transform = `scale(${scale})`;
-                } else {
-                    tomatoLayer.style.transform = `scale(1)`;
+                // 2) New green stem & branches sprout upward (0.12 -> 0.72)
+                const newGroup = stage.querySelector('.tomato-new-group');
+                if (newGroup) {
+                    const stemP = Math.min(1, Math.max(0, (progress - 0.12) / 0.58));
+                    newGroup.querySelectorAll('.stem-path, .branch-path').forEach((pathEl) => {
+                        const len = parseFloat(pathEl.dataset.len || '0');
+                        if (len > 0) {
+                            pathEl.style.strokeDashoffset = (len * (1 - stemP)).toFixed(2);
+                        }
+                    });
+
+                    // Leaves unfurl
+                    const leafP = Math.min(1, Math.max(0, (progress - 0.25) / 0.35));
+                    newGroup.querySelectorAll('.plant-leaf').forEach((leaf) => {
+                        leaf.style.opacity = leafP.toFixed(3);
+                    });
+
+                    // 3) New tomatoes plump up on the branches (0.52 -> 1.0)
+                    const growP = Math.min(1, Math.max(0, (progress - 0.52) / 0.48));
+                    // Slight ease-out overshoot
+                    const eased = growP === 0 ? 0 : 1 - Math.pow(1 - growP, 3);
+                    newGroup.querySelectorAll('.tomato-unit').forEach((unit) => {
+                        const wrap = unit.querySelector('.tomato-body-wrap');
+                        if (!wrap) return;
+                        wrap.style.opacity = Math.min(1, growP * 1.4).toFixed(3);
+                        wrap.style.filter = 'none';
+                        wrap.style.transform = `scale(${Math.max(0.01, eased).toFixed(3)})`;
+                        const spots = wrap.querySelector('.brown-spots');
+                        if (spots) spots.style.opacity = '0';
+                        const wrinkles = wrap.querySelector('.tomato-wrinkles');
+                        if (wrinkles) wrinkles.style.opacity = '0';
+                    });
                 }
             }
         }
-        // function updateTomatoVisuals removed - replaced by updateIndicatorVisuals
+
+        // Deprecated alias kept for backwards compatibility
         function updateTomatoVisuals() {
-            // Deprecated
+            updateIndicatorVisuals();
         }
 
 
 
         // --- Entschuldigungen Logic ---
-        let signaturePad = null;
         let signatureCtx = null;
-        let isDrawing = false;
+        let signatureStrokes = [];
+        let activeSignatureStroke = null;
+        let activeSignaturePointerId = null;
+        let activeSignaturePointerType = null;
+        let lastSignaturePenTime = -Infinity;
+        let signatureResizeObserver = null;
+        let signatureCssWidth = 0;
+        let signatureCssHeight = 0;
         let excuseAttachments = [];
         let excuseAttachmentIdCounter = 0;
 
@@ -5461,60 +5695,395 @@ function importFlashcardsXML(input) {
             checkAbsenceDuration();
 
             // Init Signature Pad
-            const canvas = document.getElementById('excuse-signature');
-            if (canvas) {
-                signatureCtx = canvas.getContext('2d');
-                signatureCtx.strokeStyle = '#00255e'; // FLB Blue
-                signatureCtx.lineWidth = 2;
-                signatureCtx.lineJoin = 'round';
-                signatureCtx.lineCap = 'round';
+            initSignaturePad();
+        }
 
-                const startDrawing = (e) => {
-                    isDrawing = true;
-                    draw(e);
-                };
-                const stopDrawing = () => {
-                    isDrawing = false;
-                    signatureCtx.beginPath();
-                };
-                const draw = (e) => {
-                    if (!isDrawing) return;
-                    const rect = canvas.getBoundingClientRect();
-                    let x, y;
-                    if (e.touches && e.touches.length > 0) {
-                        x = e.touches[0].clientX - rect.left;
-                        y = e.touches[0].clientY - rect.top;
+        function updateSignatureUIState() {
+            const container = document.getElementById('excuse-signature-container');
+            if (!container) return;
+            container.classList.toggle('has-signature', signatureStrokes.length > 0);
+        }
+
+        function renderSignatureStrokes(ctx, width, height, strokes) {
+            if (!ctx || width <= 0 || height <= 0 || !Array.isArray(strokes)) return;
+            const scale = width / 400;
+
+            ctx.save();
+            ctx.strokeStyle = '#00255e'; // FLB Blue
+            ctx.fillStyle = '#00255e';
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            for (const stroke of strokes) {
+                if (!stroke || stroke.length === 0) continue;
+
+                if (stroke.length === 1) {
+                    const p = stroke[0];
+                    const x = p.nx * width;
+                    const y = p.ny * height;
+                    const r = Math.max(1, (p.width * scale) / 2);
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                    continue;
+                }
+
+                for (let i = 1; i < stroke.length; i++) {
+                    const pPrev = stroke[i - 1];
+                    const pCurr = stroke[i];
+                    const pNext = stroke[i + 1];
+
+                    const xPrev = pPrev.nx * width;
+                    const yPrev = pPrev.ny * height;
+                    const xCurr = pCurr.nx * width;
+                    const yCurr = pCurr.ny * height;
+
+                    const startX = i === 1 ? xPrev : (xPrev + xCurr) / 2;
+                    const startY = i === 1 ? yPrev : (yPrev + yCurr) / 2;
+                    const endX = pNext ? (xCurr + pNext.nx * width) / 2 : xCurr;
+                    const endY = pNext ? (yCurr + pNext.ny * height) / 2 : yCurr;
+
+                    ctx.lineWidth = Math.max(1, ((pPrev.width + pCurr.width) / 2) * scale);
+                    ctx.beginPath();
+                    ctx.moveTo(startX, startY);
+                    if (pNext) {
+                        ctx.quadraticCurveTo(xCurr, yCurr, endX, endY);
                     } else {
-                        x = e.clientX - rect.left;
-                        y = e.clientY - rect.top;
+                        ctx.lineTo(endX, endY);
                     }
-                    signatureCtx.lineTo(x, y);
-                    signatureCtx.stroke();
-                    signatureCtx.beginPath();
-                    signatureCtx.moveTo(x, y);
-                };
-
-                canvas.addEventListener('mousedown', startDrawing);
-                canvas.addEventListener('mousemove', draw);
-                window.addEventListener('mouseup', stopDrawing);
-
-                canvas.addEventListener('touchstart', (e) => {
-                    e.preventDefault();
-                    startDrawing(e);
-                });
-                canvas.addEventListener('touchmove', (e) => {
-                    e.preventDefault();
-                    draw(e);
-                });
-                canvas.addEventListener('touchend', stopDrawing);
+                    ctx.stroke();
+                }
             }
+
+            ctx.restore();
+        }
+
+        function redrawSignatureCanvas() {
+            const canvas = document.getElementById('excuse-signature');
+            if (!canvas || !signatureCtx) return;
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 3);
+            signatureCtx.setTransform(1, 0, 0, 1, 0, 0);
+            signatureCtx.clearRect(0, 0, canvas.width, canvas.height);
+            signatureCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            renderSignatureStrokes(signatureCtx, signatureCssWidth, signatureCssHeight, signatureStrokes);
+        }
+
+        function ensureSignatureCanvasReady() {
+            const canvas = document.getElementById('excuse-signature');
+            if (!canvas) return null;
+
+            if (!signatureCtx) {
+                signatureCtx = canvas.getContext('2d');
+            }
+            if (!signatureCtx) return null;
+
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return null;
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 3);
+            const targetW = Math.max(1, Math.round(rect.width * dpr));
+            const targetH = Math.max(1, Math.round(rect.height * dpr));
+
+            const needsResize = (
+                canvas.width !== targetW ||
+                canvas.height !== targetH ||
+                signatureCssWidth !== rect.width ||
+                signatureCssHeight !== rect.height
+            );
+
+            if (needsResize) {
+                signatureCssWidth = rect.width;
+                signatureCssHeight = rect.height;
+                if (canvas.width !== targetW || canvas.height !== targetH) {
+                    canvas.width = targetW;
+                    canvas.height = targetH;
+                }
+                signatureCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                redrawSignatureCanvas();
+            } else {
+                signatureCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            return { canvas, rect, dpr };
+        }
+
+        function resizeSignatureCanvas() {
+            ensureSignatureCanvasReady();
+        }
+
+        function initSignaturePad() {
+            const canvas = document.getElementById('excuse-signature');
+            const container = document.getElementById('excuse-signature-container');
+            if (!canvas) return;
+
+            if (!signatureCtx) {
+                signatureCtx = canvas.getContext('2d');
+            }
+
+            ensureSignatureCanvasReady();
+            requestAnimationFrame(() => ensureSignatureCanvasReady());
+
+            if (canvas.dataset.signatureInitialized === 'true') {
+                updateSignatureUIState();
+                return;
+            }
+            canvas.dataset.signatureInitialized = 'true';
+
+            const getPointFromEvent = (e, rect) => {
+                const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+                const y = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+                const hasPressure = e.pointerType === 'pen' && typeof e.pressure === 'number' && e.pressure > 0 && e.pressure < 1;
+                const width = hasPressure ? (1.4 + e.pressure * 1.8) : 2.2;
+                return {
+                    x,
+                    y,
+                    nx: rect.width > 0 ? x / rect.width : 0,
+                    ny: rect.height > 0 ? y / rect.height : 0,
+                    width
+                };
+            };
+
+            const drawLiveSegment = (stroke, index) => {
+                if (!signatureCtx || signatureCssWidth <= 0 || signatureCssHeight <= 0) return;
+                const scale = signatureCssWidth / 400;
+                signatureCtx.save();
+                signatureCtx.strokeStyle = '#00255e';
+                signatureCtx.fillStyle = '#00255e';
+                signatureCtx.lineCap = 'round';
+                signatureCtx.lineJoin = 'round';
+
+                if (index === 0) {
+                    const p = stroke[0];
+                    const x = p.nx * signatureCssWidth;
+                    const y = p.ny * signatureCssHeight;
+                    signatureCtx.beginPath();
+                    signatureCtx.arc(x, y, Math.max(1, (p.width * scale) / 2), 0, Math.PI * 2);
+                    signatureCtx.fill();
+                    signatureCtx.restore();
+                    return;
+                }
+
+                const pPrev = stroke[index - 1];
+                const pCurr = stroke[index];
+                const xPrev = pPrev.nx * signatureCssWidth;
+                const yPrev = pPrev.ny * signatureCssHeight;
+                const xCurr = pCurr.nx * signatureCssWidth;
+                const yCurr = pCurr.ny * signatureCssHeight;
+                signatureCtx.lineWidth = Math.max(1, ((pPrev.width + pCurr.width) / 2) * scale);
+                signatureCtx.beginPath();
+                if (index >= 2) {
+                    const pPrev2 = stroke[index - 2];
+                    const xPrev2 = pPrev2.nx * signatureCssWidth;
+                    const yPrev2 = pPrev2.ny * signatureCssHeight;
+                    const midPrevX = (xPrev2 + xPrev) / 2;
+                    const midPrevY = (yPrev2 + yPrev) / 2;
+                    const midCurrX = (xPrev + xCurr) / 2;
+                    const midCurrY = (yPrev + yCurr) / 2;
+                    signatureCtx.moveTo(midPrevX, midPrevY);
+                    signatureCtx.quadraticCurveTo(xPrev, yPrev, midCurrX, midCurrY);
+                } else {
+                    signatureCtx.moveTo(xPrev, yPrev);
+                    signatureCtx.lineTo(xCurr, yCurr);
+                }
+                signatureCtx.stroke();
+                signatureCtx.restore();
+            };
+
+            canvas.addEventListener('pointerdown', (e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+                const now = performance.now();
+
+                if (e.pointerType === 'pen') {
+                    lastSignaturePenTime = now;
+                    // Discard accidental brief palm touch that landed just before the stylus tip
+                    if (
+                        activeSignaturePointerId !== null &&
+                        activeSignaturePointerType === 'touch' &&
+                        activeSignatureStroke &&
+                        activeSignatureStroke.length <= 4 &&
+                        (now - activeSignatureStroke.startedAt) < 120
+                    ) {
+                        const idx = signatureStrokes.indexOf(activeSignatureStroke);
+                        if (idx !== -1) signatureStrokes.splice(idx, 1);
+                        activeSignaturePointerId = null;
+                        activeSignaturePointerType = null;
+                        activeSignatureStroke = null;
+                        redrawSignatureCanvas();
+                    }
+                } else if (e.pointerType === 'touch') {
+                    if (activeSignaturePointerId !== null) return;
+                    if ((e.width && e.width > 100) || (e.height && e.height > 100)) return;
+                    if ((now - lastSignaturePenTime) < 250) return;
+                }
+
+                if (activeSignaturePointerId !== null) return;
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                const ready = ensureSignatureCanvasReady();
+                if (!ready) return;
+                const { rect } = ready;
+
+                activeSignaturePointerId = e.pointerId;
+                activeSignaturePointerType = e.pointerType;
+
+                try {
+                    canvas.setPointerCapture(e.pointerId);
+                } catch (_) {
+                    // Ignore if pointer capture is unavailable
+                }
+
+                const pt = getPointFromEvent(e, rect);
+                const stroke = [pt];
+                stroke.startedAt = now;
+                activeSignatureStroke = stroke;
+                signatureStrokes.push(stroke);
+
+                drawLiveSegment(stroke, 0);
+                if (container) container.classList.add('is-drawing');
+                updateSignatureUIState();
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (!activeSignatureStroke || e.pointerId !== activeSignaturePointerId) return;
+                e.preventDefault();
+
+                const ready = ensureSignatureCanvasReady();
+                if (!ready) return;
+                const { rect } = ready;
+
+                const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
+                let events = (coalesced && coalesced.length > 0) ? coalesced : [e];
+                if (events.length === 1 && events[0].clientX === 0 && events[0].clientY === 0 && (e.clientX !== 0 || e.clientY !== 0)) {
+                    events = [e];
+                }
+
+                for (const ev of events) {
+                    if (ev.clientX === 0 && ev.clientY === 0 && (e.clientX !== 0 || e.clientY !== 0)) continue;
+                    const pt = getPointFromEvent(ev, rect);
+                    const last = activeSignatureStroke[activeSignatureStroke.length - 1];
+                    if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 0.75) continue;
+
+                    activeSignatureStroke.push(pt);
+                    drawLiveSegment(activeSignatureStroke, activeSignatureStroke.length - 1);
+                }
+            });
+
+            const endSignatureStroke = (e) => {
+                if (e.pointerId !== activeSignaturePointerId) return;
+
+                if (e.type === 'pointerup' && e.pointerType === 'pen') {
+                    lastSignaturePenTime = performance.now();
+                }
+
+                if (activeSignatureStroke && activeSignatureStroke.length > 1) {
+                    // Finalize tail segment cleanly
+                    const lastIdx = activeSignatureStroke.length - 1;
+                    const pPrev = activeSignatureStroke[lastIdx - 1];
+                    const pCurr = activeSignatureStroke[lastIdx];
+                    const scale = signatureCssWidth / 400;
+                    if (signatureCtx && signatureCssWidth > 0 && signatureCssHeight > 0) {
+                        const xPrev = pPrev.nx * signatureCssWidth;
+                        const yPrev = pPrev.ny * signatureCssHeight;
+                        const xCurr = pCurr.nx * signatureCssWidth;
+                        const yCurr = pCurr.ny * signatureCssHeight;
+                        signatureCtx.save();
+                        signatureCtx.strokeStyle = '#00255e';
+                        signatureCtx.lineCap = 'round';
+                        signatureCtx.lineJoin = 'round';
+                        signatureCtx.lineWidth = Math.max(1, ((pPrev.width + pCurr.width) / 2) * scale);
+                        signatureCtx.beginPath();
+                        signatureCtx.moveTo((xPrev + xCurr) / 2, (yPrev + yCurr) / 2);
+                        signatureCtx.lineTo(xCurr, yCurr);
+                        signatureCtx.stroke();
+                        signatureCtx.restore();
+                    }
+                }
+
+                try {
+                    if (canvas.hasPointerCapture(e.pointerId)) {
+                        canvas.releasePointerCapture(e.pointerId);
+                    }
+                } catch (_) {
+                    // Ignore
+                }
+
+                activeSignaturePointerId = null;
+                activeSignaturePointerType = null;
+                activeSignatureStroke = null;
+                if (container) container.classList.remove('is-drawing');
+            };
+
+            canvas.addEventListener('pointerup', endSignatureStroke);
+            canvas.addEventListener('pointercancel', endSignatureStroke);
+            window.addEventListener('pointerup', endSignatureStroke);
+            window.addEventListener('pointercancel', endSignatureStroke);
+
+            // Prevent iOS/iPadOS Safari & Android scroll/zoom/callout interference
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            }, { passive: false });
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+            }, { passive: false });
+            canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+            canvas.addEventListener('selectstart', (e) => e.preventDefault());
+
+            if (typeof ResizeObserver !== 'undefined' && container) {
+                signatureResizeObserver = new ResizeObserver(() => resizeSignatureCanvas());
+                signatureResizeObserver.observe(container);
+            }
+            window.addEventListener('resize', resizeSignatureCanvas);
+            window.addEventListener('orientationchange', () => {
+                setTimeout(resizeSignatureCanvas, 150);
+            });
+
+            updateSignatureUIState();
         }
 
         function clearSignature() {
             const canvas = document.getElementById('excuse-signature');
-            if (canvas && signatureCtx) {
-                signatureCtx.clearRect(0, 0, canvas.width, canvas.height);
+            if (canvas && activeSignaturePointerId !== null) {
+                try {
+                    if (canvas.hasPointerCapture(activeSignaturePointerId)) {
+                        canvas.releasePointerCapture(activeSignaturePointerId);
+                    }
+                } catch (_) {
+                    // Ignore
+                }
             }
+
+            signatureStrokes = [];
+            activeSignatureStroke = null;
+            activeSignaturePointerId = null;
+            activeSignaturePointerType = null;
+            lastSignaturePenTime = -Infinity;
+
+            const container = document.getElementById('excuse-signature-container');
+            if (container) container.classList.remove('is-drawing');
+
+            ensureSignatureCanvasReady();
+            redrawSignatureCanvas();
+            updateSignatureUIState();
+        }
+
+        function getSignatureDataURL() {
+            if (!signatureStrokes || signatureStrokes.length === 0) return "";
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = 800;
+            offCanvas.height = 400;
+            const offCtx = offCanvas.getContext('2d');
+            if (!offCtx) {
+                const fallbackCanvas = document.getElementById('excuse-signature');
+                return fallbackCanvas ? fallbackCanvas.toDataURL('image/png') : "";
+            }
+            renderSignatureStrokes(offCtx, 800, 400, signatureStrokes);
+            return offCanvas.toDataURL('image/png');
         }
 
         function toggleAttestDate() {
@@ -5815,7 +6384,7 @@ function importFlashcardsXML(input) {
                 minutes: document.getElementById('excuse-minutes').value,
                 reason: document.getElementById('excuse-reason').value,
                 today: document.getElementById('excuse-today').value,
-                signature: document.getElementById('excuse-signature').toDataURL()
+                signature: getSignatureDataURL()
             };
         }
 

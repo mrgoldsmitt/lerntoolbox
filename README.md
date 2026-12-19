@@ -1,7 +1,7 @@
 # Lerntoolbox
 
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
-[![Release](https://img.shields.io/badge/Release-v0.14.1-green.svg)](https://github.com/mrgoldsmitt/lerntoolbox/releases)
+[![Release](https://img.shields.io/badge/Release-v0.15.6-green.svg)](https://github.com/mrgoldsmitt/lerntoolbox/releases)
 [![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20PWA-orange.svg)](https://lerntoolbox.mrgoldsmitt.work)
 
 Die **Lerntoolbox** ist eine webbasierte Lern- und Produktivitätsplattform, die speziell für den Einsatz im Schulunterricht, für Lehrkräfte sowie für Lernende entwickelt wurde. Sie bietet interaktive Werkzeuge zur Strukturierung, Visualisierung und Organisation von Lerninhalten – komplett responsiv, datensparsam und mit voller Offline-Unterstützung (Progressive Web App).
@@ -18,6 +18,7 @@ Die **Lerntoolbox** ist eine webbasierte Lern- und Produktivitätsplattform, die
 - **📟 Digiboard (Klassenzimmer-Dashboard):** Interaktive Tafel-Widgets (Ampel, Timer, Würfel, Zufallsgenerator, Uhr, Textnotizen, Zeichenfeld).
 - **🤖 KI-Prompt-Helfer:** Strukturierter Baukasten für didaktische Text- und Bild-Prompts.
 - **🔗 QR-Code Generator:** Schnelles Erstellen und Herunterladen von QR-Codes für Unterrichtsmaterialien.
+- **✂️ Link-Kürzer (Account-gebunden):** Erstellen und Verwalten kurzer Weiterleitungen unter `mrgoldsmitt.work/<suffix>` (exklusiv für den freigeschalteten Account nach Anmeldung sichtbar).
 
 ---
 

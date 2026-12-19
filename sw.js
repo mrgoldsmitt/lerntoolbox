@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lerntoolbox-v36';
+const CACHE_NAME = 'lerntoolbox-v45';
 
 // CRITICAL: These MUST exist for the app to run. Install will fail if these fail.
 const ASSETS_CRITICAL = [
@@ -22,6 +22,8 @@ const ASSETS_CRITICAL = [
   './js/fastbuzz/FastbuzzPlayer.js',
   './js/fastbuzz/FastbuzzApp.js',
   './manifest.json',
+  './manifest-light.json',
+  './favicon.svg',
   './offline.html'
 ];
 
@@ -29,9 +31,11 @@ const ASSETS_CRITICAL = [
 const ASSETS_OPTIONAL = [
   './icon-192.png',
   './icon-512.png',
-  './favicon.png',
+  './icon-light-192.png',
+  './icon-light-512.png',
   './js/qrcode.min.js',
   './js/qrcode_tool.js',
+  './js/shortener_tool.js',
   './js/digiboard/widgets/RandomNameWidget.js',
   './js/digiboard/widgets/DiceWidget.js',
   './js/digiboard/widgets/DrawingWidget.js',
@@ -177,6 +181,8 @@ self.addEventListener('fetch', (event) => {
     || event.request.url.includes('style.css')
     || event.request.url.includes('webuntis-theme.css')
     || event.request.url.includes('webuntis-drawer.js')
+    || event.request.url.includes('shortener_tool.js')
+    || event.request.url.includes('cloud-sync.js')
     || event.request.url.includes('digiboard')
     || event.request.url.includes('fastbuzz');
   if (isCoreAsset) {
