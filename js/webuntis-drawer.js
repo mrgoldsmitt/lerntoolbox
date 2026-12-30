@@ -101,7 +101,7 @@
         const { sidebar } = getElements();
         const el = toElement(target);
         if (el && !(sidebar && sidebar.contains(el))) {
-            if (el.closest('[role="dialog"], [aria-modal="true"], .modal-overlay, input[type="range"]')) {
+            if (el.closest('[role="dialog"], [aria-modal="true"], .modal-overlay, input[type="range"], .signature-pad-container, #excuse-signature, [data-no-drawer-swipe="true"]')) {
                 return true;
             }
         }

@@ -1,5 +1,5 @@
 import { getSession, generateId } from "../../../utils.js";
-import { jsonResponse, formatQuizRow } from "../../_shared.js";
+import { jsonResponse, formatQuizRow, checkUserQuizLimit } from "../../_shared.js";
 
 export async function onRequestPost({ request, env, params }) {
     try {
@@ -17,6 +17,13 @@ export async function onRequestPost({ request, env, params }) {
         const source = results[0];
         if (source.is_public !== 1 && source.user_id !== userId) {
             return jsonResponse({ error: "Dieses Fastbuzz ist privat." }, 403);
+        }
+
+        if (userId) {
+            const limitErr = await checkUserQuizLimit(env, userId);
+            if (limitErr) {
+                return jsonResponse({ error: limitErr }, 403);
+            }
         }
 
         await env.DB.prepare(

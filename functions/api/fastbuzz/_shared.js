@@ -1,5 +1,21 @@
 // Shared validation and serialization helpers for Fastbuzz Pages Functions
 
+export const MAX_QUIZZES_PER_USER = 100;
+
+export async function checkUserQuizLimit(env, userId) {
+    if (!userId) {
+        return "Nicht authentifiziert";
+    }
+    const { results } = await env.DB.prepare(
+        "SELECT COUNT(*) AS count FROM fastbuzz_quizzes WHERE user_id = ?"
+    ).bind(userId).all();
+    const count = Number(results?.[0]?.count) || 0;
+    if (count >= MAX_QUIZZES_PER_USER) {
+        return `Maximal ${MAX_QUIZZES_PER_USER} eigene Fastbuzzes pro Benutzer erlaubt. Bitte lösche zuerst ein bestehendes Fastbuzz.`;
+    }
+    return null;
+}
+
 export function jsonResponse(data, status = 200) {
     return new Response(JSON.stringify(data), {
         status,
@@ -20,9 +36,53 @@ export function sanitizeImageUrl(url) {
     return "";
 }
 
+export function isValidE2eeEnvelope(val) {
+    if (!val || typeof val !== "object" || Array.isArray(val)) return false;
+    return val.__e2ee__ === 1
+        && val.alg === "AES-256-GCM"
+        && typeof val.iv === "string" && val.iv.length >= 12 && val.iv.length <= 64
+        && typeof val.ct === "string" && val.ct.length >= 16;
+}
+
 export function validateAndNormalizeQuiz(raw) {
     if (!raw || typeof raw !== "object") {
         return { error: "Ungültige Quiz-Daten." };
+    }
+
+    const isPublic = raw.isPublic === true || raw.isPublic === 1 || raw.is_public === 1 ? 1 : 0;
+
+    // Allow Zero-Knowledge E2EE envelopes ONLY for private quizzes (is_public === 0)
+    if (isPublic === 0 && raw.encryptedPayload) {
+        const envelope = typeof raw.encryptedPayload === "string"
+            ? (() => { try { return JSON.parse(raw.encryptedPayload); } catch { return null; } })()
+            : raw.encryptedPayload;
+        if (!isValidE2eeEnvelope(envelope)) {
+            return { error: "Ungültiges E2EE-Datenpaket." };
+        }
+        const quizJson = JSON.stringify(envelope);
+        if (quizJson.length > 512000) {
+            return { error: "Das Fastbuzz überschreitet das Größenlimit von 500 KB." };
+        }
+        const title = String(raw.title ?? "").trim().slice(0, 512);
+        if (!title) {
+            return { error: "Bitte gib einen Titel für das Fastbuzz ein." };
+        }
+        const description = String(raw.description ?? "").trim().slice(0, 1200);
+        const category = String(raw.category ?? "Privat").trim().slice(0, 60) || "Privat";
+        const authorName = String(raw.authorName ?? raw.author_name ?? "Privat").replace(/[\u0000-\u001F]/g, "").trim().slice(0, 40) || "Privat";
+        const questionCount = Math.max(0, Math.min(100, Number(raw.questionCount) || 0));
+
+        return {
+            title,
+            description,
+            category,
+            tagsJson: "[]",
+            authorName,
+            isPublic: 0,
+            questionCount,
+            quizJson,
+            quizData: envelope
+        };
     }
 
     const title = String(raw.title ?? "").replace(/[\u0000-\u001F]/g, "").trim().slice(0, 120);
@@ -40,8 +100,6 @@ export function validateAndNormalizeQuiz(raw) {
     const tags = [...new Set(
         rawTags.map(t => String(t).trim().slice(0, 24)).filter(Boolean)
     )].slice(0, 8);
-
-    const isPublic = raw.isPublic === true || raw.isPublic === 1 || raw.is_public === 1 ? 1 : 0;
 
     const rawQuestions = Array.isArray(raw.questions) ? raw.questions : [];
     if (rawQuestions.length === 0) {

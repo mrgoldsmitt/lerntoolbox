@@ -1,0 +1,769 @@
+/* ============================================================================
+   MrGoldsmitt Landingpage Themes for Lerntoolbox
+   - mrgoldsmitt-light ("MrGoldsmitt Hell"): matches Landingpage light mode
+   - mrgoldsmitt-dark  ("MrGoldsmitt Dunkel"): matches Landingpage dark mode
+   Source palette: C:\Projekte\MrGoldsmitt\Landingpage\style.css
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   1. Viewport-wide color-scheme, background & accent-color
+   ---------------------------------------------------------------------------- */
+html[data-theme="mrgoldsmitt-light"] {
+  color-scheme: light;
+  background-color: #f8f9fa;
+  accent-color: #d35400;
+}
+
+html[data-theme="mrgoldsmitt-dark"] {
+  color-scheme: dark;
+  background-color: #000000;
+  accent-color: #d35400;
+}
+
+/* ----------------------------------------------------------------------------
+   2. Design Tokens
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode,
+body[data-theme="mrgoldsmitt-light"] {
+  --bg-color: #f8f9fa;
+  --text-main: #2c3e50;
+  --text-muted: #7f8c8d;
+  --primary: #d35400;
+  --secondary: #f39c12;
+  --card-bg: #ffffff;
+  --card-border: #e9ecef;
+  --glass-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.05);
+  --icon-color: #d35400;
+  --heading-color: #2c3e50;
+
+  --mg-primary: #d35400;
+  --mg-primary-hover: #b84700;
+  --mg-primary-text: #d35400;
+  --mg-accent: #f39c12;
+  --mg-bg: #f8f9fa;
+  --mg-surface: #ffffff;
+  --mg-surface-subtle: #f1f3f5;
+  --mg-surface-hover: #eef1f4;
+  --mg-border: #e9ecef;
+  --mg-border-strong: #d5dce2;
+  --mg-header-bg: rgba(255, 255, 255, 0.92);
+  --mg-header-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --mg-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --mg-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.16), 0 4px 6px -2px rgba(0, 0, 0, 0.08);
+  --mg-badge-bg: #fff3e0;
+  --mg-badge-hover-bg: #ffe3bd;
+
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--mg-bg);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+}
+
+body.mrgoldsmitt-dark-mode,
+body[data-theme="mrgoldsmitt-dark"] {
+  --bg-color: #000000;
+  --text-main: #f5f5f5;
+  --text-muted: #a3a3a3;
+  --primary: #f08030;
+  --secondary: #f39c12;
+  --card-bg: #111111;
+  --card-border: #222222;
+  --glass-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+  --icon-color: #f08030;
+  --heading-color: #f5f5f5;
+
+  --mg-primary: #d35400;
+  --mg-primary-hover: #e06310;
+  --mg-primary-text: #f08030;
+  --mg-accent: #f39c12;
+  --mg-bg: #000000;
+  --mg-surface: #111111;
+  --mg-surface-subtle: #1a1a1a;
+  --mg-surface-hover: #242424;
+  --mg-border: #262626;
+  --mg-border-strong: #363636;
+  --mg-header-bg: rgba(0, 0, 0, 0.88);
+  --mg-header-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+  --mg-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.6);
+  --mg-shadow-lg: 0 16px 32px -6px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(211, 84, 0, 0.35);
+  --mg-badge-bg: rgba(211, 84, 0, 0.22);
+  --mg-badge-hover-bg: rgba(211, 84, 0, 0.32);
+
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--mg-bg);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ----------------------------------------------------------------------------
+   3. Header (frosted glass matching Landingpage .sticky-header)
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode .app-header,
+body.mrgoldsmitt-dark-mode .app-header {
+  background: var(--mg-header-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--mg-border);
+  box-shadow: var(--mg-header-shadow);
+}
+
+body.mrgoldsmitt-light-mode .header-title-container svg,
+body.mrgoldsmitt-dark-mode .header-title-container svg {
+  color: var(--mg-primary-text);
+}
+
+body.mrgoldsmitt-light-mode .header-title,
+body.mrgoldsmitt-dark-mode .header-title {
+  color: var(--mg-primary-text);
+  font-weight: 700;
+}
+
+body.mrgoldsmitt-light-mode #header-subtitle,
+body.mrgoldsmitt-dark-mode #header-subtitle {
+  color: var(--text-muted) !important;
+}
+
+body.mrgoldsmitt-light-mode .header-toggle-btn,
+body.mrgoldsmitt-dark-mode .header-toggle-btn {
+  color: var(--text-main);
+  border-radius: 8px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body.mrgoldsmitt-light-mode .header-toggle-btn:hover,
+body.mrgoldsmitt-dark-mode .header-toggle-btn:hover {
+  background: var(--mg-surface-hover);
+  color: var(--mg-primary-text);
+}
+
+body.mrgoldsmitt-light-mode .header-toggle-btn:focus-visible,
+body.mrgoldsmitt-dark-mode .header-toggle-btn:focus-visible {
+  outline: 2px solid var(--mg-primary);
+  outline-offset: 2px;
+}
+
+body.mrgoldsmitt-light-mode .theme-btn:hover,
+body.mrgoldsmitt-dark-mode .theme-btn:hover {
+  background: var(--mg-surface-hover);
+  color: var(--mg-primary-text);
+}
+
+/* ----------------------------------------------------------------------------
+   4. Sidebar
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode .sidebar {
+  background: #ffffff;
+  color: #2c3e50;
+  border-right: 1px solid #e9ecef;
+  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.05);
+}
+
+body.mrgoldsmitt-dark-mode .sidebar {
+  background: #0a0a0a;
+  color: #f5f5f5;
+  border-right: 1px solid #222222;
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.75);
+}
+
+body.mrgoldsmitt-light-mode .wut-sidebar-close-btn,
+body.mrgoldsmitt-dark-mode .wut-sidebar-close-btn {
+  color: var(--text-main);
+}
+
+body.mrgoldsmitt-light-mode .sidebar-heading,
+body.mrgoldsmitt-dark-mode .sidebar-heading {
+  color: var(--mg-primary-text);
+  font-weight: 700;
+  border-bottom: 1px solid var(--mg-border);
+  padding-bottom: 0.5rem;
+}
+
+body.mrgoldsmitt-light-mode .nav-category,
+body.mrgoldsmitt-dark-mode .nav-category {
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--mg-border);
+  padding-bottom: 0.35rem;
+}
+
+body.mrgoldsmitt-light-mode .nav-btn,
+body.mrgoldsmitt-dark-mode .nav-btn {
+  background: transparent;
+  color: var(--text-main);
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+body.mrgoldsmitt-light-mode .nav-btn:hover:not(.active),
+body.mrgoldsmitt-dark-mode .nav-btn:hover:not(.active) {
+  background: var(--mg-surface-subtle);
+  border-color: var(--mg-border);
+  color: var(--mg-primary-text);
+}
+
+body.mrgoldsmitt-light-mode .nav-btn.active,
+body.mrgoldsmitt-dark-mode .nav-btn.active {
+  background: var(--mg-primary);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(211, 84, 0, 0.32);
+}
+
+body.mrgoldsmitt-light-mode .nav-btn svg,
+body.mrgoldsmitt-dark-mode .nav-btn svg {
+  color: var(--mg-primary-text);
+  flex-shrink: 0;
+}
+
+body.mrgoldsmitt-light-mode .nav-btn.beta:not(.active) svg {
+  color: #b45309;
+}
+
+body.mrgoldsmitt-dark-mode .nav-btn.beta:not(.active) svg {
+  color: #fcd34d;
+}
+
+body.mrgoldsmitt-light-mode .nav-btn.alpha:not(.active) svg {
+  color: #b91c1c;
+}
+
+body.mrgoldsmitt-dark-mode .nav-btn.alpha:not(.active) svg {
+  color: #fca5a5;
+}
+
+body.mrgoldsmitt-light-mode .nav-btn.active svg,
+body.mrgoldsmitt-dark-mode .nav-btn.active svg {
+  color: #ffffff !important;
+}
+
+body.mrgoldsmitt-light-mode .nav-btn:focus-visible,
+body.mrgoldsmitt-dark-mode .nav-btn:focus-visible,
+body.mrgoldsmitt-light-mode #sidebar-theme-btn:focus-visible,
+body.mrgoldsmitt-dark-mode #sidebar-theme-btn:focus-visible {
+  outline: 2px solid var(--mg-primary);
+  outline-offset: 2px;
+}
+
+body.mrgoldsmitt-light-mode #sidebar-settings-container,
+body.mrgoldsmitt-dark-mode #sidebar-settings-container {
+  background: var(--mg-surface-subtle) !important;
+  border: 1px solid var(--mg-border) !important;
+  color: var(--text-main) !important;
+  border-radius: 0.65rem;
+}
+
+body.mrgoldsmitt-light-mode .sidebar-settings-divider,
+body.mrgoldsmitt-dark-mode .sidebar-settings-divider {
+  background: var(--mg-border-strong) !important;
+}
+
+body.mrgoldsmitt-light-mode #sidebar-theme-btn,
+body.mrgoldsmitt-dark-mode #sidebar-theme-btn,
+body.mrgoldsmitt-light-mode #sidebar-autosave-container,
+body.mrgoldsmitt-dark-mode #sidebar-autosave-container {
+  color: var(--text-main) !important;
+}
+
+body.mrgoldsmitt-light-mode #sidebar-theme-btn:hover,
+body.mrgoldsmitt-dark-mode #sidebar-theme-btn:hover {
+  background: var(--mg-surface-hover);
+  color: var(--mg-primary-text) !important;
+  border-radius: 6px;
+}
+
+body.mrgoldsmitt-light-mode .sidebar .switch input:checked + .slider,
+body.mrgoldsmitt-dark-mode .sidebar .switch input:checked + .slider {
+  background-color: var(--mg-primary);
+}
+
+body.mrgoldsmitt-light-mode #sidebar-auth-container > div,
+body.mrgoldsmitt-dark-mode #sidebar-auth-container > div {
+  background: var(--mg-surface-subtle) !important;
+  border-color: var(--mg-border) !important;
+}
+
+body.mrgoldsmitt-light-mode #sidebar-auth-container span,
+body.mrgoldsmitt-dark-mode #sidebar-auth-container span {
+  color: var(--text-muted) !important;
+}
+
+body.mrgoldsmitt-light-mode .sidebar-footer-meta,
+body.mrgoldsmitt-dark-mode .sidebar-footer-meta {
+  color: var(--text-muted) !important;
+  border-top: 1px solid var(--mg-border);
+  padding-top: 1rem;
+}
+
+body.mrgoldsmitt-light-mode .sidebar-footer-meta a,
+body.mrgoldsmitt-dark-mode .sidebar-footer-meta a {
+  color: var(--text-main) !important;
+  border-color: var(--mg-border-strong) !important;
+}
+
+body.mrgoldsmitt-light-mode .sidebar-footer-meta a:hover,
+body.mrgoldsmitt-dark-mode .sidebar-footer-meta a:hover {
+  color: var(--mg-primary-text) !important;
+  border-color: var(--mg-primary) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   5. Main Content, Typography & Buttons
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode .main-content,
+body.mrgoldsmitt-dark-mode .main-content {
+  background-color: var(--mg-bg);
+}
+
+body.mrgoldsmitt-light-mode h1,
+body.mrgoldsmitt-light-mode h2,
+body.mrgoldsmitt-light-mode h3,
+body.mrgoldsmitt-light-mode h4,
+body.mrgoldsmitt-light-mode .launchpad-title,
+body.mrgoldsmitt-light-mode .launchpad-card-title,
+body.mrgoldsmitt-dark-mode h1,
+body.mrgoldsmitt-dark-mode h2,
+body.mrgoldsmitt-dark-mode h3,
+body.mrgoldsmitt-dark-mode h4,
+body.mrgoldsmitt-dark-mode .launchpad-title,
+body.mrgoldsmitt-dark-mode .launchpad-card-title {
+  color: var(--heading-color);
+}
+
+body.mrgoldsmitt-light-mode .btn-primary,
+body.mrgoldsmitt-dark-mode .btn-primary {
+  background-color: var(--mg-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 0.65rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+body.mrgoldsmitt-light-mode .btn-primary:hover,
+body.mrgoldsmitt-dark-mode .btn-primary:hover {
+  background-color: var(--mg-primary-hover);
+  box-shadow: var(--mg-shadow-md);
+}
+
+body.mrgoldsmitt-light-mode .btn-secondary,
+body.mrgoldsmitt-dark-mode .btn-secondary {
+  background-color: var(--mg-surface);
+  color: var(--text-main);
+  border: 1px solid var(--mg-border-strong);
+  border-radius: 0.65rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+body.mrgoldsmitt-light-mode .btn-secondary:hover,
+body.mrgoldsmitt-dark-mode .btn-secondary:hover {
+  background-color: var(--mg-surface-hover);
+  border-color: var(--mg-primary);
+  color: var(--mg-primary-text);
+}
+
+/* ----------------------------------------------------------------------------
+   6. Launchpad (matching Landingpage .tool-card & .link-list)
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode .launchpad-card,
+body.mrgoldsmitt-dark-mode .launchpad-card {
+  background: var(--mg-surface);
+  border: 1px solid var(--card-border);
+  border-radius: 1rem;
+  box-shadow: var(--mg-shadow-md);
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+body.mrgoldsmitt-light-mode .launchpad-card:hover,
+body.mrgoldsmitt-dark-mode .launchpad-card:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--mg-shadow-lg);
+}
+
+body.mrgoldsmitt-dark-mode .launchpad-card:hover {
+  border-color: rgba(211, 84, 0, 0.45);
+}
+
+body.mrgoldsmitt-light-mode .launchpad-icon,
+body.mrgoldsmitt-dark-mode .launchpad-icon {
+  width: 48px;
+  height: 48px;
+  padding: 11px;
+  border-radius: 12px;
+  background-color: var(--mg-badge-bg);
+  color: var(--mg-primary-text);
+  transition: background-color 0.3s ease, color 0.3s ease, transform 0.3s ease;
+}
+
+body.mrgoldsmitt-light-mode .launchpad-card:hover .launchpad-icon,
+body.mrgoldsmitt-dark-mode .launchpad-card:hover .launchpad-icon {
+  background-color: var(--mg-badge-hover-bg);
+  transform: scale(1.05);
+}
+
+body.mrgoldsmitt-light-mode .launchpad-button,
+body.mrgoldsmitt-dark-mode .launchpad-button {
+  color: var(--mg-primary-text);
+  border-top-color: var(--mg-border);
+  font-weight: 600;
+}
+
+body.mrgoldsmitt-light-mode .launchpad-button:hover,
+body.mrgoldsmitt-dark-mode .launchpad-button:hover {
+  color: var(--mg-accent);
+}
+
+body.mrgoldsmitt-light-mode .launchpad-tool-list,
+body.mrgoldsmitt-dark-mode .launchpad-tool-list {
+  border-top-color: var(--mg-border);
+}
+
+body.mrgoldsmitt-light-mode .launchpad-tool-list li a,
+body.mrgoldsmitt-dark-mode .launchpad-tool-list li a {
+  background: var(--mg-surface-subtle);
+  color: var(--mg-primary-text);
+  border-radius: 0.65rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+body.mrgoldsmitt-light-mode .launchpad-tool-list li a:hover,
+body.mrgoldsmitt-dark-mode .launchpad-tool-list li a:hover {
+  background-color: var(--mg-accent);
+  color: #ffffff;
+  transform: translateX(4px);
+}
+
+body.mrgoldsmitt-light-mode .launchpad-footer,
+body.mrgoldsmitt-dark-mode .launchpad-footer {
+  background: var(--mg-surface);
+  border-top-color: var(--mg-border);
+  color: var(--text-muted);
+}
+
+/* ----------------------------------------------------------------------------
+   7. Cards, Modals, Menus & Forms
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode .card,
+body.mrgoldsmitt-dark-mode .card {
+  background: var(--mg-surface);
+  border-color: var(--card-border);
+  box-shadow: var(--mg-shadow-md);
+}
+
+body.mrgoldsmitt-light-mode .context-menu,
+body.mrgoldsmitt-dark-mode .context-menu,
+body.mrgoldsmitt-light-mode .burger-dropdown,
+body.mrgoldsmitt-dark-mode .burger-dropdown,
+body.mrgoldsmitt-light-mode .modal-content,
+body.mrgoldsmitt-dark-mode .modal-content {
+  background: var(--mg-surface);
+  border: 1px solid var(--mg-border);
+  color: var(--text-main);
+  box-shadow: var(--mg-shadow-lg);
+}
+
+body.mrgoldsmitt-light-mode .menu-item:hover,
+body.mrgoldsmitt-dark-mode .menu-item:hover {
+  background: var(--mg-surface-hover);
+  color: var(--mg-primary-text);
+}
+
+body.mrgoldsmitt-light-mode .menu-separator,
+body.mrgoldsmitt-dark-mode .menu-separator {
+  background: var(--mg-border);
+}
+
+body.mrgoldsmitt-light-mode .form-select,
+body.mrgoldsmitt-dark-mode .form-select,
+body.mrgoldsmitt-light-mode .form-input,
+body.mrgoldsmitt-dark-mode .form-input,
+body.mrgoldsmitt-light-mode .form-textarea,
+body.mrgoldsmitt-dark-mode .form-textarea {
+  background: var(--mg-surface);
+  border-color: var(--mg-border-strong);
+  color: var(--text-main);
+  border-radius: 0.55rem;
+}
+
+body.mrgoldsmitt-light-mode .form-select:focus,
+body.mrgoldsmitt-dark-mode .form-select:focus,
+body.mrgoldsmitt-light-mode .form-input:focus,
+body.mrgoldsmitt-dark-mode .form-input:focus,
+body.mrgoldsmitt-light-mode .form-textarea:focus,
+body.mrgoldsmitt-dark-mode .form-textarea:focus {
+  border-color: var(--mg-primary);
+  box-shadow: 0 0 0 3px rgba(211, 84, 0, 0.22);
+}
+
+body.mrgoldsmitt-light-mode .form-input[readonly],
+body.mrgoldsmitt-dark-mode .form-input[readonly] {
+  background: var(--mg-surface-subtle);
+  color: var(--text-muted);
+  border-color: var(--mg-border);
+}
+
+body.mrgoldsmitt-light-mode .form-select option,
+body.mrgoldsmitt-dark-mode .form-select option,
+body.mrgoldsmitt-light-mode .cloud-auth-required select,
+body.mrgoldsmitt-dark-mode .cloud-auth-required select,
+body.mrgoldsmitt-light-mode select.cloud-dropdown,
+body.mrgoldsmitt-dark-mode select.cloud-dropdown {
+  background: var(--mg-surface);
+  color: var(--text-main);
+  border-color: var(--mg-border-strong);
+}
+
+/* ----------------------------------------------------------------------------
+   8. Sub-Tools (Mindmap, Kanban, Flashcards, Entschuldigungen, Prompt)
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode #mindmap-grid-overlay {
+  background-image: radial-gradient(rgba(211, 84, 0, 0.22) 1px, transparent 1px);
+}
+
+body.mrgoldsmitt-dark-mode #mindmap-grid-overlay {
+  background-image: radial-gradient(rgba(240, 128, 48, 0.25) 1px, transparent 1px);
+}
+
+body.mrgoldsmitt-light-mode .mindmap-node,
+body.mrgoldsmitt-dark-mode .mindmap-node {
+  background: var(--mg-surface);
+  border-color: var(--mg-primary);
+  color: var(--text-main);
+  box-shadow: var(--mg-shadow-md);
+}
+
+body.mrgoldsmitt-light-mode .mindmap-node.selected,
+body.mrgoldsmitt-dark-mode .mindmap-node.selected {
+  outline: 3px solid var(--mg-accent) !important;
+  box-shadow: 0 0 18px rgba(243, 156, 18, 0.45) !important;
+}
+
+body.mrgoldsmitt-light-mode .kanban-column,
+body.mrgoldsmitt-dark-mode .kanban-column {
+  background: var(--mg-surface);
+  border-color: var(--card-border);
+  box-shadow: var(--mg-shadow-md);
+}
+
+body.mrgoldsmitt-light-mode .kanban-column.drag-over,
+body.mrgoldsmitt-dark-mode .kanban-column.drag-over {
+  background: var(--mg-badge-bg);
+  border-color: var(--mg-primary);
+}
+
+body.mrgoldsmitt-light-mode .column-count,
+body.mrgoldsmitt-dark-mode .column-count {
+  background: var(--mg-surface-subtle);
+  color: var(--text-muted);
+}
+
+body.mrgoldsmitt-light-mode .kanban-card,
+body.mrgoldsmitt-dark-mode .kanban-card {
+  background: var(--mg-surface-subtle);
+  border-color: var(--mg-border);
+  color: var(--text-main);
+}
+
+body.mrgoldsmitt-light-mode .preview-box,
+body.mrgoldsmitt-dark-mode .preview-box {
+  background: var(--mg-surface);
+  border-color: var(--mg-border);
+}
+
+body.mrgoldsmitt-light-mode .progress-bar-bg,
+body.mrgoldsmitt-dark-mode .progress-bar-bg {
+  background: var(--mg-border);
+}
+
+body.mrgoldsmitt-light-mode .btn-style,
+body.mrgoldsmitt-dark-mode .btn-style {
+  background: var(--mg-surface);
+  border-color: var(--mg-border);
+  color: var(--text-main);
+}
+
+body.mrgoldsmitt-light-mode .btn-style:hover,
+body.mrgoldsmitt-dark-mode .btn-style:hover {
+  background: var(--mg-surface-hover);
+}
+
+body.mrgoldsmitt-light-mode .btn-style.active,
+body.mrgoldsmitt-dark-mode .btn-style.active {
+  background: var(--mg-badge-bg);
+  border-color: var(--mg-primary);
+  color: var(--mg-primary-text);
+}
+
+/* ----------------------------------------------------------------------------
+   9. DigiBoard Theme Tokens
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode #digiboard-container,
+body[data-theme="mrgoldsmitt-light"] #digiboard-container {
+  --db-toolbar-bg: rgba(255, 255, 255, 0.94);
+  --db-window-bg: #ffffff;
+  --db-header-bg: #f1f3f5;
+  --db-border: #e9ecef;
+  --db-text: #2c3e50;
+  --db-text-muted: #7f8c8d;
+  --db-control-bg: #e9ecef;
+  --db-control-hover: #dee2e6;
+  --db-input-bg: #f8f9fa;
+  --db-popover-bg: #ffffff;
+  --db-shadow: 0 10px 26px rgba(44, 62, 80, 0.12);
+  --db-active-shadow: 0 16px 36px rgba(211, 84, 0, 0.18);
+  background-image: radial-gradient(circle at 1px 1px, rgba(44, 62, 80, 0.09) 1px, transparent 0);
+}
+
+body.mrgoldsmitt-dark-mode #digiboard-container,
+body[data-theme="mrgoldsmitt-dark"] #digiboard-container {
+  --db-toolbar-bg: rgba(17, 17, 17, 0.94);
+  --db-window-bg: #111111;
+  --db-header-bg: #1a1a1a;
+  --db-border: #262626;
+  --db-text: #f5f5f5;
+  --db-text-muted: #a3a3a3;
+  --db-control-bg: #1a1a1a;
+  --db-control-hover: #262626;
+  --db-input-bg: #0a0a0a;
+  --db-popover-bg: #161616;
+  --db-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+  --db-active-shadow: 0 16px 36px rgba(211, 84, 0, 0.28), 0 0 0 1px rgba(211, 84, 0, 0.35);
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.08) 1px, transparent 0);
+}
+
+/* ----------------------------------------------------------------------------
+   10. Fastbuzz Theme Tokens
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode #fastbuzz-section,
+body[data-theme="mrgoldsmitt-light"] #fastbuzz-section {
+  --fb-surface: #ffffff;
+  --fb-surface-2: #f1f3f5;
+  --fb-border: #e9ecef;
+  --fb-border-strong: #d5dce2;
+  --fb-input-bg: #f8f9fa;
+  --fb-opt-a-bright: var(--fb-opt-a);
+  --fb-opt-b-bright: var(--fb-opt-b);
+  --fb-opt-c-bright: var(--fb-opt-c);
+  --fb-opt-d-bright: var(--fb-opt-d);
+  --fb-opt-true-bright: var(--fb-opt-true);
+  --fb-opt-false-bright: var(--fb-opt-false);
+  --fb-opt-tint-pct: 8%;
+  --fb-opt-border-pct: 38%;
+  --fb-opt-card-bg: #ffffff;
+  --fb-shadow: 0 2px 12px rgba(44, 62, 80, 0.08);
+}
+
+body.mrgoldsmitt-light-mode .fb-alert-error,
+body[data-theme="mrgoldsmitt-light"] .fb-alert-error {
+  color: #991b1b;
+}
+
+body.mrgoldsmitt-dark-mode #fastbuzz-section,
+body[data-theme="mrgoldsmitt-dark"] #fastbuzz-section {
+  --fb-surface: #111111;
+  --fb-surface-2: #1a1a1a;
+  --fb-border: #262626;
+  --fb-border-strong: #363636;
+  --fb-input-bg: #0a0a0a;
+  --fb-opt-card-bg: #161616;
+  --fb-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+}
+
+/* ----------------------------------------------------------------------------
+   11. Drehrad (Wheel) Theme Overrides
+   ---------------------------------------------------------------------------- */
+body.mrgoldsmitt-light-mode .wheel-topbar,
+body.mrgoldsmitt-light-mode .wheel-cloud-bar,
+body.mrgoldsmitt-light-mode .wheel-stage-panel,
+body.mrgoldsmitt-light-mode .wheel-editor-panel,
+body.mrgoldsmitt-light-mode .wheel-mobile-tabs,
+body.mrgoldsmitt-dark-mode .wheel-topbar,
+body.mrgoldsmitt-dark-mode .wheel-cloud-bar,
+body.mrgoldsmitt-dark-mode .wheel-stage-panel,
+body.mrgoldsmitt-dark-mode .wheel-editor-panel,
+body.mrgoldsmitt-dark-mode .wheel-mobile-tabs {
+  background: var(--mg-surface);
+  border-color: var(--card-border);
+}
+
+body.mrgoldsmitt-light-mode .wheel-topbar-icon,
+body.mrgoldsmitt-dark-mode .wheel-topbar-icon {
+  background: var(--mg-badge-bg);
+  color: var(--mg-primary-text);
+}
+
+body.mrgoldsmitt-light-mode .wheel-topbar-title h2,
+body.mrgoldsmitt-light-mode .wheel-winner-name,
+body.mrgoldsmitt-light-mode .wheel-history-label,
+body.mrgoldsmitt-light-mode .wheel-checkbox-label,
+body.mrgoldsmitt-dark-mode .wheel-topbar-title h2,
+body.mrgoldsmitt-dark-mode .wheel-winner-name,
+body.mrgoldsmitt-dark-mode .wheel-history-label,
+body.mrgoldsmitt-dark-mode .wheel-checkbox-label {
+  color: var(--text-main);
+}
+
+body.mrgoldsmitt-light-mode .wheel-textarea,
+body.mrgoldsmitt-light-mode .wheel-cloud-select,
+body.mrgoldsmitt-light-mode .wheel-cloud-name-input,
+body.mrgoldsmitt-light-mode .wheel-round-name-input,
+body.mrgoldsmitt-dark-mode .wheel-textarea,
+body.mrgoldsmitt-dark-mode .wheel-cloud-select,
+body.mrgoldsmitt-dark-mode .wheel-cloud-name-input,
+body.mrgoldsmitt-dark-mode .wheel-round-name-input {
+  background: var(--mg-surface-subtle);
+  color: var(--text-main);
+  border-color: var(--mg-border-strong);
+}
+
+body.mrgoldsmitt-light-mode .wheel-icon-btn,
+body.mrgoldsmitt-light-mode .wheel-mini-btn,
+body.mrgoldsmitt-light-mode .wheel-secondary-pill,
+body.mrgoldsmitt-dark-mode .wheel-icon-btn,
+body.mrgoldsmitt-dark-mode .wheel-mini-btn,
+body.mrgoldsmitt-dark-mode .wheel-secondary-pill {
+  color: var(--text-main);
+  border-color: var(--mg-border-strong);
+}
+
+body.mrgoldsmitt-light-mode .wheel-icon-btn:hover,
+body.mrgoldsmitt-dark-mode .wheel-icon-btn:hover {
+  background: var(--mg-badge-bg);
+  border-color: var(--mg-primary);
+  color: var(--mg-primary-text);
+}
+
+body.mrgoldsmitt-light-mode .wheel-desktop-tab-btn.active,
+body.mrgoldsmitt-dark-mode .wheel-desktop-tab-btn.active {
+  background: var(--mg-primary);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+body.mrgoldsmitt-light-mode .wheel-winner-card {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: var(--mg-border);
+}
+
+body.mrgoldsmitt-dark-mode .wheel-winner-card {
+  background: rgba(17, 17, 17, 0.98);
+  border-color: rgba(211, 84, 0, 0.45);
+}
+
+body.mrgoldsmitt-light-mode .wheel-status-msg.is-success {
+  color: #2e7d32;
+}
+
+body.mrgoldsmitt-dark-mode .wheel-status-msg.is-success {
+  color: #81c784;
+}
+
+body.mrgoldsmitt-light-mode .wheel-status-msg.is-error {
+  color: #b91c1c;
+}
+
+body.mrgoldsmitt-dark-mode .wheel-status-msg.is-error {
+  color: #fca5a5;
+}

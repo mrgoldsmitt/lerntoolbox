@@ -12,7 +12,7 @@ tags:
   - domain/education
   - license/cc-by-nc-4.0
 type: web-application-architecture
-version: "0.15.6"
+version: "0.18.0"
 status: production-ready
 stack:
   frontend: "Vanilla HTML5, CSS3, JavaScript (SPA, PWA Offline-First)"
@@ -24,7 +24,7 @@ stack:
 repository_path: "/Users/mrgoldsmitt/Projekte/Lerntoolbox/lerntoolbox"
 github: "https://github.com/mrgoldsmitt/lerntoolbox"
 created_date: 2026-08-16
-last_updated: 2026-12-08
+last_updated: 2026-12-30
 ---
 
 # 📖 Lerntoolbox: Technische Gesamtdokumentation & Architektur
@@ -45,12 +45,13 @@ Ursprünglich als reine Frontend-App ohne Serveranbindung konzipiert ("Offline F
 
 ## 2. Architektur & Tech-Stack
 
-- **Frontend:** Vanilla HTML, CSS, JavaScript (`index.html`, `style.css`, `css/webuntis-theme.css`, `script.js`, `js/webuntis-drawer.js`, `js/fastbuzz/`, `js/digiboard/`).
-- **Backend (API):** Cloudflare Pages Functions (`functions/api/`).
+- **Frontend:** Vanilla HTML, CSS, JavaScript (`index.html`, `style.css`, `css/webuntis-theme.css`, `css/mrgoldsmitt-theme.css`, `css/wheel.css`, `css/zuordnungen.css`, `script.js`, `js/webuntis-drawer.js`, `js/e2ee.js`, `js/wheel_tool.js`, `js/zuordnungen_tool.js`, `js/fab.js`, `js/fastbuzz/`, `js/digiboard/`).
+- **Backend (API):** Cloudflare Pages Functions (`functions/api/`, `functions/zuordnung/[token].js`).
 - **Echtzeit-Engine (Fastbuzz):** Dedizierter Cloudflare Durable Objects Worker (`workers/fastbuzz-realtime/`, Binding `FASTBUZZ_ROOMS`) mit SQLite-Storage (`FastbuzzRoom`) und WebSocket Hibernation API.
-- **Datenbank:** Cloudflare D1 (SQLite, `schema.sql`).
+- **Datenbank:** Cloudflare D1 (SQLite, `schema.sql` — 10 Tabellen inkl. `user_e2ee_keys`, `assignment_lists`, `assignment_entries`).
 - **Hosting & CDN:** Cloudflare Pages.
-- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v45`), adaptivem Schwarz/Weiß-Favicon (`favicon.svg`) sowie Theme-abhängigen Manifest-/Icon-Sets (`manifest.json` / `manifest-light.json`).
+- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v48`), adaptivem Schwarz/Weiß-Favicon (`favicon.svg`) sowie Theme-abhängigen Manifest-/Icon-Sets (`manifest.json` / `manifest-light.json`).
+- **Verschlüsselung (E2EE):** Zero-Knowledge-Tresor (`js/e2ee.js`) auf Basis der Web Crypto API (`AES-256-GCM` + `PBKDF2-SHA256` mit 210.000 Iterationen). MasterKey wird als non-extractable `CryptoKey` in IndexedDB gespeichert. Cloud-Projekte (`projects`), private Fastbuzz-Quizzes (`is_public = 0`) und sämtliche Zuordnungslisten (`assignment_lists`, `assignment_entries`) werden clientseitig verschlüsselt. Geteilte Listen nutzen einen eigenen 256-Bit `ListKey`, der ausschließlich im URL-Fragment (`#k=<base64url>`) liegt.
 - **Authentifizierung:** `HttpOnly`- und `Secure`-Cookies mit serverseitig generierten Sessions. Passwörter werden per WebCrypto-API (SHA-256) gehasht.
 - **Lizenz:** [Creative Commons Namensnennung - Nicht-kommerziell 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
 
@@ -136,7 +137,8 @@ lerntoolbox/
 ├── css/
 │   ├── digiboard.css              # Digiboard Widget Styling
 │   ├── fastbuzz.css               # Fastbuzz Layout, Themes, Dialoge, Progress-Ring & Podium
-│   └── webuntis-theme.css         # WebUntis-Stil Theme (Farben, Layout, Sidebar/Drawer-Regeln)
+│   ├── webuntis-theme.css         # WebUntis-Stil Theme (Farben, Layout, Sidebar/Drawer-Regeln)
+│   └── mrgoldsmitt-theme.css      # MrGoldsmitt Hell & Dunkel Themes (Landingpage-Palette)
 ├── workers/
 │   └── fastbuzz-realtime/         # Dedizierter Durable Objects Worker (FastbuzzRoom + WebSocket Hibernation)
 ├── kibildpromptimages/            # Thumbnails für KI-Prompt Stile
@@ -207,6 +209,16 @@ Wenn du als KI an diesem Repository arbeitest, halte dich an folgende Regeln:
 ---
 
 ## 9. Changelog
+
+### Version 0.17.0 (2026-12-27)
+- **Zwei neue Design-Themes (`css/mrgoldsmitt-theme.css`, `script.js`, `js/wheel_tool.js`, `index.html`):** Neue Themes **MrGoldsmitt Hell** (`mrgoldsmitt-light`) und **MrGoldsmitt Dunkel** (`mrgoldsmitt-dark`) im Stil der MrGoldsmitt-Landingpage (`C:\Projekte\MrGoldsmitt\Landingpage\style.css`) mit `Inter`-Typografie, frosted-glass Header, Landingpage-Launchpad-Karten und Orange/Amber-Akzenten (`#D35400`/`#F39C12` bzw. `#F08030` auf `#000000`). Vollständige Token-Integration für Sidebar, Formulare, Mindmap, Kanban, DigiBoard, Fastbuzz und Drehrad.
+- **PWA Service Worker (`sw.js`):** Cache auf `lerntoolbox-v47` erhöht inkl. Precache und Network-First-Strategie für `css/mrgoldsmitt-theme.css`.
+
+### Version 0.16.0 (2026-12-19)
+- **Neu: Individuelles Drehrad (`css/wheel.css`, `js/wheel_tool.js`, `index.html`, `script.js`, `js/cloud-sync.js`):** Neues Zufalls-Drehrad unter *Support* in der Seitenleiste und auf dem Launchpad, konzeptionell orientiert an der WebUntis-Toolbox, jedoch ausschließlich für individuelle Einträge (eine Zeile pro Segment). Features: High-DPI-Canvas mit Nachbarfarben-Schutz, crypto-sicherer Zufallsauswahl (ohne Kanten-Treffer), 3-Uhr-Zeiger mit Tick-Rückschlag, optionalem Tick-/Gewinnton (Web Audio API), Konfetti-Effekt (`prefers-reduced-motion`-bewusst), Ergebnis-Overlay, Fokus- & Vollbildmodus, Mischen/Sortieren/Duplikate-Entfernen/Leeren, automatischem Entfernen gezogener Einträge sowie Verlauf & Rundenarchiv.
+- **Cloud-Speicherung für Drehräder (`tool_name = 'wheel'`):** Nutzt den bestehenden `/api/projects`-Endpunkt (keine D1-Migration nötig). Angemeldete Nutzer können beliebig viele Drehräder dauerhaft speichern, laden, umbenennen, als Kopie speichern, vollständig bearbeiten und wieder löschen. Nicht angemeldete Nutzer verwenden das Drehrad lokal mit `localStorage`-Entwurf (`lerntoolbox_wheel_draft_v1`).
+- **Pomodoro-Timer auf stabil gesetzt (`index.html`):** `beta`-Klasse vom Navigationsbutton in der Seitenleiste entfernt; das Icon verwendet nun die reguläre Farbe stabiler Tools.
+- **PWA-Cache (`sw.js`):** Service-Worker-Cache auf `lerntoolbox-v46` aktualisiert; `css/wheel.css` und `js/wheel_tool.js` in Caching & Network-First-Regeln aufgenommen.
 
 ### Version 0.15.6 (2026-12-19)
 - **Pomodoro-Timer überarbeitet & gehärtet (`index.html`, `style.css`, `script.js`):** Umstellung auf driftfreies Zeitstempel-Tracking (`Date.now()`) statt reinem `setInterval`-Zähler, automatische Synchronisierung beim Tab-Wechsel (`visibilitychange`), korrigiertes Wake-Lock-Handling, sichere `localStorage`- & Eingabe-Validierung ohne `NaN`-Risiko, Erhalt des Timer-Zustands beim Tool-Wechsel, einheitlicher SVG-Play/Pause-Button nach Phasenende sowie bereinigte Fortschrittsring-Styles inkl. grüner Pausen-Farbe.

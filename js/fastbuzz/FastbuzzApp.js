@@ -113,6 +113,7 @@
             this.editingQuiz = null;
             this.editingIsNew = false;
             this.activeQuestionIdx = 0;
+            this.selectedQuestionIndices = new Set();
 
             this.hostCtrl = null;
             this.playerCtrl = null;
@@ -165,10 +166,18 @@
         }
 
         openJoinWithPin(pin) {
+            const cleanPin = String(pin || "").replace(/\D/g, "");
+            if (!/^\d{6}$/.test(cleanPin)) return;
+            if (typeof window.setMode === "function" && typeof currentMode !== "undefined" && currentMode !== "fastbuzz") {
+                window.setMode("fastbuzz", true);
+            } else {
+                document.querySelectorAll(".section").forEach(sec => sec.classList.remove("active"));
+                document.getElementById("fastbuzz-section")?.classList.add("active");
+            }
             this.init();
             this.setView("player");
             this.enterFullscreen();
-            this.ensurePlayerCtrl().openJoinScreen(pin);
+            this.ensurePlayerCtrl().openJoinScreen(cleanPin);
         }
 
         ensureHostCtrl() {
@@ -369,6 +378,9 @@
             if (view === "library") this.renderBody();
             if (view === "catalog") this.loadCatalog();
             if (view === "editor") this.renderBody();
+            if (window.LTBFab && typeof window.LTBFab.refresh === "function") {
+                window.LTBFab.refresh();
+            }
         }
 
         renderShell() {
@@ -462,6 +474,14 @@
             }
         }
 
+        hasReachedQuizLimit() {
+            return Array.isArray(this.quizzes) && this.quizzes.length >= Store.MAX_QUIZZES_PER_USER;
+        }
+
+        showQuizLimitToast() {
+            this.showToast(`Maximal ${Store.MAX_QUIZZES_PER_USER} eigene Fastbuzzes erlaubt. Bitte lösche zuerst ein bestehendes Fastbuzz.`, true);
+        }
+
         renderLibrary(container) {
             const esc = Store.escapeHtml;
             const I = window.FastbuzzIcons;
@@ -522,12 +542,14 @@
                         </div>
                     ` : `
                         <div class="fb-quiz-grid">
-                            ${this.quizzes.map(q => `
+                            ${this.quizzes.map(q => {
+                                const isPublic = this.isLoggedIn && q.isPublic;
+                                return `
                                 <article class="fb-quiz-card" data-quiz-id="${esc(q.id)}">
                                     <div class="fb-quiz-card-top">
                                         <span class="fb-cat-badge">${esc(q.category)}</span>
-                                        <span class="fb-vis-pill fb-inline-ic ${q.isPublic ? "fb-vis-public" : "fb-vis-private"}">
-                                            ${q.isPublic ? `${I.svg("globe", 12)} <span>Öffentlich</span>` : `${I.svg("lock", 12)} <span>Privat</span>`}
+                                        <span class="fb-vis-pill fb-inline-ic ${isPublic ? "fb-vis-public" : "fb-vis-private"}">
+                                            ${isPublic ? `${I.svg("globe", 12)} <span>Öffentlich</span>` : `${I.svg("lock", 12)} <span>Privat</span>`}
                                         </span>
                                     </div>
                                     <div class="fb-quiz-card-body">
@@ -536,7 +558,7 @@
                                     </div>
                                     <div class="fb-quiz-card-stats">
                                         <span class="fb-inline-ic">${I.svg("layers", 14)} ${q.questions?.length || q.questionCount || 0} Fragen</span>
-                                        ${this.isLoggedIn && q.isPublic ? `<span class="fb-inline-ic">${I.svg("play", 13)} ${q.playCount || 0}</span><span class="fb-inline-ic">${I.svg("copy", 13)} ${q.cloneCount || 0}</span>` : ""}
+                                        ${isPublic ? `<span class="fb-inline-ic">${I.svg("play", 13)} ${q.playCount || 0}</span><span class="fb-inline-ic">${I.svg("copy", 13)} ${q.cloneCount || 0}</span>` : ""}
                                     </div>
                                     <div class="fb-quiz-card-footer">
                                         <div class="fb-card-primary-row">
@@ -545,8 +567,8 @@
                                         </div>
                                         <div class="fb-card-tools-row">
                                             ${this.isLoggedIn ? `
-                                                <button type="button" class="fb-icon-tool fb-card-vis" data-id="${esc(q.id)}" title="${q.isPublic ? "Auf privat stellen" : "Im Katalog veröffentlichen"}" aria-label="${q.isPublic ? "Auf privat stellen" : "Im Katalog veröffentlichen"}">
-                                                    ${q.isPublic ? I.svg("lock", 15) : I.svg("globe", 15)}
+                                                <button type="button" class="fb-icon-tool fb-card-vis" data-id="${esc(q.id)}" title="${isPublic ? "Auf privat stellen" : "Im Katalog veröffentlichen"}" aria-label="${isPublic ? "Auf privat stellen" : "Im Katalog veröffentlichen"}">
+                                                    ${isPublic ? I.svg("lock", 15) : I.svg("globe", 15)}
                                                 </button>
                                             ` : ""}
                                             <button type="button" class="fb-icon-tool fb-card-dup" data-id="${esc(q.id)}" title="Duplizieren" aria-label="Duplizieren">${I.svg("copy", 15)}</button>
@@ -556,7 +578,8 @@
                                         </div>
                                     </div>
                                 </article>
-                            `).join("")}
+                            `;
+                            }).join("")}
                         </div>
                     `}
                 </div>
@@ -574,14 +597,24 @@
             });
             document.getElementById("fb-migrate-local-btn")?.addEventListener("click", async () => {
                 const count = await Store.migrateLocalQuizzesToCloud();
-                this.showToast(`${count} Fastbuzz(es) in dein Konto übertragen.`);
+                const remaining = Store.getLocalQuizzes().length;
+                if (remaining > 0) {
+                    this.showToast(`${count} Fastbuzz(es) übertragen. ${remaining} verblieben (Limit: max. ${Store.MAX_QUIZZES_PER_USER} pro Konto).`, true);
+                } else {
+                    this.showToast(`${count} Fastbuzz(es) in dein Konto übertragen.`);
+                }
                 await this.loadLibrary();
             });
 
             const createNew = () => {
+                if (this.hasReachedQuizLimit()) {
+                    this.showQuizLimitToast();
+                    return;
+                }
                 this.editingQuiz = Store.createBlankQuiz();
                 this.editingIsNew = true;
                 this.activeQuestionIdx = 0;
+                this.selectedQuestionIndices.clear();
                 this.setView("editor");
             };
             document.getElementById("fb-new-quiz-btn")?.addEventListener("click", createNew);
@@ -591,15 +624,23 @@
             document.getElementById("fb-export-all-btn")?.addEventListener("click", () => Store.exportAllQuizzesAsJSON(this.quizzes));
 
             const loadDemo = async () => {
+                if (this.hasReachedQuizLimit()) {
+                    this.showQuizLimitToast();
+                    return;
+                }
                 const demo = Store.createDemoQuiz();
-                await this.saveQuizDirect(demo, true);
-                this.showToast("Demo-Fastbuzz geladen!");
+                const saved = await this.saveQuizDirect(demo, true);
+                if (saved) this.showToast("Demo-Fastbuzz geladen!");
             };
             document.getElementById("fb-load-demo-btn")?.addEventListener("click", loadDemo);
             document.getElementById("fb-empty-demo-btn")?.addEventListener("click", loadDemo);
             document.getElementById("fb-empty-catalog-btn")?.addEventListener("click", () => this.setView("catalog"));
 
             document.getElementById("fb-from-flashcards-btn")?.addEventListener("click", async () => {
+                if (this.hasReachedQuizLimit()) {
+                    this.showQuizLimitToast();
+                    return;
+                }
                 const q = Store.createQuizFromFlashcards(window.flashcards);
                 if (!q) {
                     this.showToast("Mindestens 2 gültige Karteikarten benötigt.", true);
@@ -608,6 +649,7 @@
                 this.editingQuiz = q;
                 this.editingIsNew = true;
                 this.activeQuestionIdx = 0;
+                this.selectedQuestionIndices.clear();
                 this.setView("editor");
                 this.showToast("Quiz aus deinen Flashcards erstellt! Jetzt prüfen & speichern.");
             });
@@ -624,6 +666,7 @@
                     if (q) {
                         this.editingQuiz = Store.normalizeQuiz(JSON.parse(JSON.stringify(q)));
                         this.editingIsNew = false;
+                        this.selectedQuestionIndices.clear();
                         this.activeQuestionIdx = 0;
                         this.setView("editor");
                     }
@@ -631,6 +674,10 @@
             });
             container.querySelectorAll(".fb-card-vis").forEach(btn => {
                 btn.addEventListener("click", async () => {
+                    if (!this.isLoggedIn) {
+                        this.showToast("Bitte melde dich an, um Fastbuzzes im öffentlichen Katalog zu teilen.", true);
+                        return;
+                    }
                     const q = this.quizzes.find(x => x.id === btn.dataset.id);
                     if (!q) return;
                     try {
@@ -644,6 +691,10 @@
             });
             container.querySelectorAll(".fb-card-dup").forEach(btn => {
                 btn.addEventListener("click", async () => {
+                    if (this.hasReachedQuizLimit()) {
+                        this.showQuizLimitToast();
+                        return;
+                    }
                     const q = this.quizzes.find(x => x.id === btn.dataset.id);
                     if (!q) return;
                     const copy = Store.normalizeQuiz({
@@ -652,8 +703,8 @@
                         title: `${q.title} (Kopie)`.slice(0, 120),
                         isPublic: false
                     });
-                    await this.saveQuizDirect(copy, true);
-                    this.showToast("Fastbuzz dupliziert!");
+                    const saved = await this.saveQuizDirect(copy, true);
+                    if (saved) this.showToast("Fastbuzz dupliziert!");
                 });
             });
             container.querySelectorAll(".fb-card-exp-json").forEach(btn => {
@@ -863,12 +914,17 @@
         }
 
         async cloneAndEdit(id) {
+            if (this.hasReachedQuizLimit()) {
+                this.showQuizLimitToast();
+                return;
+            }
             try {
                 const res = await Store.cloneCatalogQuiz(id);
                 await this.loadLibrary();
                 this.editingQuiz = Store.normalizeQuiz(JSON.parse(JSON.stringify(res.quiz)));
                 this.editingIsNew = false;
                 this.activeQuestionIdx = 0;
+                this.selectedQuestionIndices.clear();
                 this.setView("editor");
                 this.showToast(
                     res.mode === "cloud"
@@ -900,6 +956,9 @@
                 return;
             }
             const quiz = this.editingQuiz;
+            if (!this.isLoggedIn) {
+                quiz.isPublic = false;
+            }
             if (this.activeQuestionIdx >= quiz.questions.length) {
                 this.activeQuestionIdx = Math.max(0, quiz.questions.length - 1);
             }
@@ -974,8 +1033,14 @@
                             <div class="fb-ed-q-list" id="fb-ed-q-list">
                                 ${quiz.questions.map((item, idx) => `
                                     <div class="fb-ed-q-item ${idx === this.activeQuestionIdx ? "active" : ""}" data-q-idx="${idx}">
+                                        ${quiz.questions.length > 1 ? `
+                                            <label class="fb-ed-q-check-wrap" title="Frage ${idx + 1} für Sammeländerung auswählen">
+                                                <input type="checkbox" class="fb-ed-q-select" data-q-select="${idx}" ${this.selectedQuestionIndices.has(idx) ? "checked" : ""} aria-label="Frage ${idx + 1} auswählen">
+                                            </label>
+                                        ` : ""}
                                         <div class="fb-ed-q-num">${idx + 1}</div>
                                         <div class="fb-ed-q-snippet">${esc(item.text || "(Neue Frage)")}</div>
+                                        <span class="fb-ed-q-time-pill" title="Zeitlimit">${item.timeLimit || 20}s</span>
                                         <div class="fb-ed-q-item-btns">
                                             <button type="button" data-q-up="${idx}" title="Nach oben" aria-label="Frage nach oben" ${idx === 0 ? "disabled" : ""}>${I.svg("arrow-up", 13)}</button>
                                             <button type="button" data-q-down="${idx}" title="Nach unten" aria-label="Frage nach unten" ${idx === quiz.questions.length - 1 ? "disabled" : ""}>${I.svg("arrow-down", 13)}</button>
@@ -993,6 +1058,29 @@
                                     <button type="button" class="btn-secondary" id="fb-ed-add-poll">Umfrage</button>
                                 </div>
                             </div>
+                            ${quiz.questions.length > 1 ? `
+                                <div class="fb-ed-bulk-box">
+                                    <div class="fb-ed-bulk-head">
+                                        <span class="fb-inline-ic">${I.svg("clock", 14)} <strong>Timer-Vorlage</strong></span>
+                                        <div class="fb-ed-bulk-sel-btns">
+                                            <button type="button" class="fb-link-btn" id="fb-ed-sel-all">Alle</button>
+                                            <span>·</span>
+                                            <button type="button" class="fb-link-btn" id="fb-ed-sel-none">Keine</button>
+                                        </div>
+                                    </div>
+                                    <div class="fb-ed-bulk-row">
+                                        <select id="fb-ed-bulk-time" class="form-input" aria-label="Zeitlimit für mehrere oder alle Fragen">
+                                            ${Store.TIME_LIMITS.map(sec => `<option value="${sec}" ${q.timeLimit === sec ? "selected" : ""}>${sec} Sek.</option>`).join("")}
+                                        </select>
+                                        <button type="button" class="btn-secondary fb-btn-ic" id="fb-ed-apply-bulk-time">
+                                            ${this.selectedQuestionIndices.size > 0
+                                                ? `<span>Für ${this.selectedQuestionIndices.size} gewählte</span>`
+                                                : `<span>Für alle (${quiz.questions.length})</span>`
+                                            }
+                                        </button>
+                                    </div>
+                                </div>
+                            ` : ""}
                         </aside>
 
                         <div class="fb-editor-main">
@@ -1005,9 +1093,12 @@
                                 </div>
                                 <div>
                                     <label for="fb-q-time">Zeitlimit</label>
-                                    <select id="fb-q-time" class="form-input">
-                                        ${Store.TIME_LIMITS.map(sec => `<option value="${sec}" ${q.timeLimit === sec ? "selected" : ""}>${sec} Sekunden</option>`).join("")}
-                                    </select>
+                                    <div class="fb-ed-time-inline">
+                                        <select id="fb-q-time" class="form-input">
+                                            ${Store.TIME_LIMITS.map(sec => `<option value="${sec}" ${q.timeLimit === sec ? "selected" : ""}>${sec} Sekunden</option>`).join("")}
+                                        </select>
+                                        ${quiz.questions.length > 1 ? `<button type="button" class="btn-secondary fb-ed-time-all-btn" id="fb-q-time-apply-all" title="Dieses Zeitlimit für alle ${quiz.questions.length} Fragen übernehmen">Auf alle</button>` : ""}
+                                    </div>
                                 </div>
                                 <div>
                                     <label for="fb-q-points">Punkte</label>
@@ -1079,6 +1170,7 @@
 
             document.getElementById("fb-ed-back-btn")?.addEventListener("click", async () => {
                 this.editingQuiz = null;
+                this.selectedQuestionIndices.clear();
                 await this.loadLibrary();
                 this.setView("library");
             });
@@ -1100,6 +1192,10 @@
                 this.renderBody();
             });
             document.getElementById("fb-ed-vis-public")?.addEventListener("click", () => {
+                if (!this.isLoggedIn) {
+                    this.showToast("Bitte melde dich an, um Fastbuzzes im öffentlichen Katalog zu teilen.", true);
+                    return;
+                }
                 quiz.isPublic = true;
                 this.renderBody();
             });
@@ -1107,10 +1203,42 @@
             // Question list controls
             document.querySelectorAll("[data-q-idx]").forEach(el => {
                 el.addEventListener("click", (e) => {
-                    if (e.target.closest("button")) return;
+                    if (e.target.closest("button") || e.target.closest("label") || e.target.closest("input")) return;
                     this.activeQuestionIdx = Number(el.getAttribute("data-q-idx"));
                     this.renderBody();
                 });
+            });
+            document.querySelectorAll("[data-q-select]").forEach(chk => {
+                chk.addEventListener("change", () => {
+                    const idx = Number(chk.getAttribute("data-q-select"));
+                    if (chk.checked) this.selectedQuestionIndices.add(idx);
+                    else this.selectedQuestionIndices.delete(idx);
+                    const applyBtn = document.getElementById("fb-ed-apply-bulk-time");
+                    if (applyBtn) {
+                        const cnt = this.selectedQuestionIndices.size;
+                        applyBtn.innerHTML = cnt > 0
+                            ? `<span>Für ${cnt} gewählte</span>`
+                            : `<span>Für alle (${quiz.questions.length})</span>`;
+                    }
+                });
+            });
+            document.getElementById("fb-ed-sel-all")?.addEventListener("click", () => {
+                this.selectedQuestionIndices = new Set(quiz.questions.map((_, i) => i));
+                this.renderBody();
+            });
+            document.getElementById("fb-ed-sel-none")?.addEventListener("click", () => {
+                this.selectedQuestionIndices.clear();
+                this.renderBody();
+            });
+            document.getElementById("fb-ed-apply-bulk-time")?.addEventListener("click", () => {
+                const bulkSelect = document.getElementById("fb-ed-bulk-time");
+                const sec = Number(bulkSelect?.value || q.timeLimit || 20);
+                const targets = this.selectedQuestionIndices.size > 0
+                    ? Array.from(this.selectedQuestionIndices).filter(i => quiz.questions[i])
+                    : quiz.questions.map((_, i) => i);
+                targets.forEach(i => { quiz.questions[i].timeLimit = sec; });
+                this.renderBody();
+                this.showToast(`Zeitlimit (${sec} Sek.) für ${targets.length} Frage${targets.length === 1 ? "" : "n"} übernommen.`);
             });
             document.querySelectorAll("[data-q-up]").forEach(btn => {
                 btn.addEventListener("click", () => {
@@ -1118,6 +1246,7 @@
                     if (idx <= 0) return;
                     [quiz.questions[idx - 1], quiz.questions[idx]] = [quiz.questions[idx], quiz.questions[idx - 1]];
                     this.activeQuestionIdx = idx - 1;
+                    this.selectedQuestionIndices.clear();
                     this.renderBody();
                 });
             });
@@ -1127,6 +1256,7 @@
                     if (idx >= quiz.questions.length - 1) return;
                     [quiz.questions[idx + 1], quiz.questions[idx]] = [quiz.questions[idx], quiz.questions[idx + 1]];
                     this.activeQuestionIdx = idx + 1;
+                    this.selectedQuestionIndices.clear();
                     this.renderBody();
                 });
             });
@@ -1137,6 +1267,7 @@
                     copy.id = Store.generateId("q");
                     quiz.questions.splice(idx + 1, 0, copy);
                     this.activeQuestionIdx = idx + 1;
+                    this.selectedQuestionIndices.clear();
                     this.renderBody();
                 });
             });
@@ -1146,6 +1277,7 @@
                     const idx = Number(btn.getAttribute("data-q-del"));
                     quiz.questions.splice(idx, 1);
                     this.activeQuestionIdx = Math.max(0, Math.min(this.activeQuestionIdx, quiz.questions.length - 1));
+                    this.selectedQuestionIndices.clear();
                     this.renderBody();
                 });
             });
@@ -1187,7 +1319,17 @@
                 this.renderBody();
             });
 
-            document.getElementById("fb-q-time")?.addEventListener("change", (e) => { q.timeLimit = Number(e.target.value); });
+            document.getElementById("fb-q-time")?.addEventListener("change", (e) => {
+                q.timeLimit = Number(e.target.value);
+                const pill = document.querySelector(`[data-q-idx="${this.activeQuestionIdx}"] .fb-ed-q-time-pill`);
+                if (pill) pill.textContent = `${q.timeLimit}s`;
+            });
+            document.getElementById("fb-q-time-apply-all")?.addEventListener("click", () => {
+                const sec = Number(document.getElementById("fb-q-time")?.value || q.timeLimit || 20);
+                quiz.questions.forEach(item => { item.timeLimit = sec; });
+                this.renderBody();
+                this.showToast(`Zeitlimit (${sec} Sek.) auf alle ${quiz.questions.length} Fragen angewendet.`);
+            });
             document.getElementById("fb-q-points")?.addEventListener("change", (e) => { q.points = e.target.value; });
             document.getElementById("fb-q-text")?.addEventListener("input", (e) => {
                 q.text = e.target.value;
@@ -1286,6 +1428,13 @@
 
         async saveQuizDirect(quiz, isNew = false) {
             this.syncAuthFromGlobal();
+            if (!this.isLoggedIn) {
+                quiz.isPublic = false;
+            }
+            if (isNew && this.hasReachedQuizLimit()) {
+                this.showQuizLimitToast();
+                return null;
+            }
             try {
                 let saved;
                 if (this.isLoggedIn) {
@@ -1319,9 +1468,17 @@
         }
 
         async importFromText(text, filename = "import.json") {
+            if (this.hasReachedQuizLimit()) {
+                this.showQuizLimitToast();
+                return;
+            }
             const imported = Store.parseImportedText(text, filename);
             let count = 0;
             for (const item of imported) {
+                if (this.hasReachedQuizLimit()) {
+                    this.showQuizLimitToast();
+                    break;
+                }
                 const saved = await this.saveQuizDirect(item, true);
                 if (saved) count++;
             }
@@ -1333,5 +1490,39 @@
         }
     }
 
-    window.fastbuzzApp = new FastbuzzApp();
+    function extractFastbuzzPinFromUrl() {
+        try {
+            const searchParams = new URLSearchParams(window.location.search || "");
+            let raw = searchParams.get("fastbuzz") || searchParams.get("pin") || searchParams.get("code") || searchParams.get("fb") || "";
+            if (!raw && window.location.hash) {
+                const h = window.location.hash.replace(/^#\/?\??/, "");
+                const hashParams = new URLSearchParams(h);
+                raw = hashParams.get("fastbuzz") || hashParams.get("pin") || hashParams.get("code") || hashParams.get("fb") || "";
+            }
+            const clean = String(raw).replace(/\D/g, "");
+            return /^\d{6}$/.test(clean) ? clean : "";
+        } catch {
+            return "";
+        }
+    }
+
+    const app = new FastbuzzApp();
+    window.fastbuzzApp = app;
+
+    const handleDeepLink = () => {
+        const pin = extractFastbuzzPinFromUrl();
+        if (!pin) return;
+        const fastbuzzSectionActive = document.getElementById("fastbuzz-section")?.classList.contains("active");
+        if (!fastbuzzSectionActive || app.view !== "player" || app.playerCtrl?.pin !== pin) {
+            app.openJoinWithPin(pin);
+        }
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", handleDeepLink);
+    } else {
+        setTimeout(handleDeepLink, 0);
+    }
+    window.addEventListener("hashchange", handleDeepLink);
+    window.addEventListener("pageshow", handleDeepLink);
 })();

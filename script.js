@@ -1363,6 +1363,10 @@ function toggleTheme() {
         nextTheme = 'dark-gray';
     } else if (currentTheme === 'dark-gray') {
         nextTheme = 'webuntis';
+    } else if (currentTheme === 'webuntis') {
+        nextTheme = 'mrgoldsmitt-light';
+    } else if (currentTheme === 'mrgoldsmitt-light') {
+        nextTheme = 'mrgoldsmitt-dark';
     } else {
         nextTheme = 'light';
     }
@@ -1383,7 +1387,14 @@ function toggleTheme() {
 
 function applyTheme(theme) {
     // Remove old classes
-    document.body.classList.remove('light-mode', 'gray-mode', 'dark-gray-mode', 'webuntis-mode');
+    document.body.classList.remove(
+        'light-mode',
+        'gray-mode',
+        'dark-gray-mode',
+        'webuntis-mode',
+        'mrgoldsmitt-light-mode',
+        'mrgoldsmitt-dark-mode'
+    );
     document.body.removeAttribute('data-theme');
 
     // Apply new theme on both root and body (color-scheme applies viewport-wide on html)
@@ -1397,11 +1408,21 @@ function applyTheme(theme) {
         document.body.classList.add('dark-gray-mode');
     } else if (theme === 'webuntis') {
         document.body.classList.add('webuntis-mode');
+    } else if (theme === 'mrgoldsmitt-light') {
+        document.body.classList.add('mrgoldsmitt-light-mode');
+    } else if (theme === 'mrgoldsmitt-dark') {
+        document.body.classList.add('mrgoldsmitt-dark-mode');
     }
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-        themeMeta.setAttribute('content', theme === 'gray' ? '#f0f0f0' : (theme === 'dark-gray' ? '#333333' : '#0086cb'));
+        const metaColors = {
+            gray: '#f0f0f0',
+            'dark-gray': '#333333',
+            'mrgoldsmitt-light': '#f8f9fa',
+            'mrgoldsmitt-dark': '#000000'
+        };
+        themeMeta.setAttribute('content', metaColors[theme] || '#0086cb');
     }
 
     window.WebUntisDrawer?.syncLayout({ preserveOpen: true });
@@ -1437,6 +1458,12 @@ function updateThemeIcons(theme) {
     } else if (theme === 'webuntis') {
         iconSVG = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><rect x="3" y="3" width="6" height="18" rx="2" fill="currentColor" opacity="0.35" stroke="none"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>';
         labelText = 'WebUntis-Stil';
+    } else if (theme === 'mrgoldsmitt-light') {
+        iconSVG = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="#D35400" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5" fill="#F39C12" fill-opacity="0.28"></circle><line x1="12" y1="2" x2="12" y2="4"></line><line x1="12" y1="20" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="4" y2="12"></line><line x1="20" y1="12" x2="22" y2="12"></line></svg>';
+        labelText = 'MrGoldsmitt Hell';
+    } else if (theme === 'mrgoldsmitt-dark') {
+        iconSVG = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="#F08030" stroke-width="2" fill="#D35400" fill-opacity="0.28" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        labelText = 'MrGoldsmitt Dunkel';
     }
 
     if (headerBtn) headerBtn.innerHTML = iconSVG;
@@ -1519,6 +1546,11 @@ function setMode(mode, silent = false) {
         initPomodoro();
     } else if (mode === 'qrcode') {
         document.getElementById('qrcode-section').classList.add('active');
+    } else if (mode === 'wheel') {
+        document.getElementById('wheel-section').classList.add('active');
+        if (window.wheelTool && typeof window.wheelTool.onActivate === 'function') {
+            window.wheelTool.onActivate();
+        }
     } else if (mode === 'shortener') {
         document.getElementById('shortener-section').classList.add('active');
         if (window.shortenerTool && typeof window.shortenerTool.onActivate === 'function') {
@@ -1539,8 +1571,18 @@ function setMode(mode, silent = false) {
     } else if (mode === 'entschuldigungen') {
         document.getElementById('entschuldigungen-section').classList.add('active');
         initEntschuldigungen();
+    } else if (mode === 'zuordnungen') {
+        const sec = document.getElementById('zuordnungen-section');
+        if (sec) sec.classList.add('active');
+        if (window.zuordnungenTool && typeof window.zuordnungenTool.onActivate === 'function') {
+            window.zuordnungenTool.onActivate();
+        }
     } else if (mode === 'changelog') {
         changelogSection.classList.add('active');
+    }
+
+    if (window.LTBFab && typeof window.LTBFab.updateForMode === 'function') {
+        window.LTBFab.updateForMode(mode);
     }
 
     // Mobile: Close Sidebar on selection

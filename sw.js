@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lerntoolbox-v45';
+const CACHE_NAME = 'lerntoolbox-v48';
 
 // CRITICAL: These MUST exist for the app to run. Install will fail if these fail.
 const ASSETS_CRITICAL = [
@@ -8,8 +8,14 @@ const ASSETS_CRITICAL = [
   './css/digiboard.css',
   './css/fastbuzz.css',
   './css/webuntis-theme.css',
+  './css/wheel.css',
+  './css/zuordnungen.css',
+  './css/mrgoldsmitt-theme.css',
   './script.js',
   './js/webuntis-drawer.js',
+  './js/e2ee.js',
+  './js/zuordnungen_tool.js',
+  './js/fab.js',
   './js/cloud-sync.js',
   './js/digiboard/Digiboard.js',
   './js/digiboard/WidgetManager.js',
@@ -36,6 +42,7 @@ const ASSETS_OPTIONAL = [
   './js/qrcode.min.js',
   './js/qrcode_tool.js',
   './js/shortener_tool.js',
+  './js/wheel_tool.js',
   './js/digiboard/widgets/RandomNameWidget.js',
   './js/digiboard/widgets/DiceWidget.js',
   './js/digiboard/widgets/DrawingWidget.js',
@@ -180,8 +187,15 @@ self.addEventListener('fetch', (event) => {
   const isCoreAsset = event.request.url.includes('script.js')
     || event.request.url.includes('style.css')
     || event.request.url.includes('webuntis-theme.css')
+    || event.request.url.includes('mrgoldsmitt-theme.css')
     || event.request.url.includes('webuntis-drawer.js')
     || event.request.url.includes('shortener_tool.js')
+    || event.request.url.includes('wheel_tool.js')
+    || event.request.url.includes('wheel.css')
+    || event.request.url.includes('zuordnungen.css')
+    || event.request.url.includes('zuordnungen_tool.js')
+    || event.request.url.includes('e2ee.js')
+    || event.request.url.includes('fab.js')
     || event.request.url.includes('cloud-sync.js')
     || event.request.url.includes('digiboard')
     || event.request.url.includes('fastbuzz');

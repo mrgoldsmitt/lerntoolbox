@@ -1,6 +1,7 @@
 // js/fastbuzz/FastbuzzStore.js
 (function () {
     const LOCAL_KEY = "lerntoolbox_fastbuzz_quizzes";
+    const MAX_QUIZZES_PER_USER = 100;
 
     const CATEGORIES = [
         "Allgemeinwissen",
@@ -403,6 +404,9 @@
         if (idx >= 0) {
             list[idx] = normalized;
         } else {
+            if (list.length >= MAX_QUIZZES_PER_USER) {
+                throw new Error(`Maximal ${MAX_QUIZZES_PER_USER} eigene Fastbuzzes erlaubt. Bitte lösche zuerst ein bestehendes Fastbuzz.`);
+            }
             list.unshift(normalized);
         }
         setLocalQuizzes(list);
@@ -430,36 +434,104 @@
         return data;
     }
 
+    async function decryptCloudQuizRow(row) {
+        if (!row || typeof row !== "object") return row;
+        if (!window.LTBCrypto || !window.LTBCrypto.isUnlocked()) return row;
+        const mk = window.LTBCrypto.getMasterKey();
+        const copy = { ...row };
+        try {
+            if (window.LTBCrypto.isEncryptedString(copy.title)) {
+                copy.title = await window.LTBCrypto.decryptString(mk, copy.title);
+            }
+            if (window.LTBCrypto.isEncryptedString(copy.description)) {
+                copy.description = await window.LTBCrypto.decryptString(mk, copy.description);
+            }
+            if (copy.quizData && window.LTBCrypto.isEncryptedEnvelope(copy.quizData)) {
+                const plainQuiz = await window.LTBCrypto.decryptJson(mk, copy.quizData);
+                if (plainQuiz && typeof plainQuiz === "object") {
+                    copy.title = plainQuiz.title || copy.title;
+                    copy.description = plainQuiz.description || copy.description;
+                    copy.category = plainQuiz.category || copy.category;
+                    copy.tags = Array.isArray(plainQuiz.tags) ? plainQuiz.tags : copy.tags;
+                    copy.authorName = plainQuiz.authorName || copy.authorName;
+                    copy.questions = Array.isArray(plainQuiz.questions) ? plainQuiz.questions : [];
+                    copy.quizData = plainQuiz;
+                    copy.isEncrypted = true;
+                }
+            }
+        } catch (_) {
+            copy.title = copy.title || "🔒 Verschlüsseltes Quiz";
+        }
+        return copy;
+    }
+
     async function fetchCloudQuizzes() {
         const data = await apiRequest("/api/fastbuzz/quizzes");
-        return (data.quizzes || []).map(normalizeQuiz);
+        const rows = data.quizzes || [];
+        const decrypted = await Promise.all(rows.map(decryptCloudQuizRow));
+        return decrypted.map(normalizeQuiz);
     }
 
     async function saveCloudQuiz(quiz, isNew = false) {
-        const payload = {
-            title: quiz.title,
-            description: quiz.description,
-            category: quiz.category,
-            tags: quiz.tags,
-            authorName: quiz.authorName || "Community",
-            isPublic: Boolean(quiz.isPublic),
-            forkedFromId: quiz.forkedFromId || null,
-            questions: quiz.questions
-        };
+        const isPublic = Boolean(quiz.isPublic);
+        const useE2ee = Boolean(!isPublic && window.LTBCrypto && window.LTBCrypto.isUnlocked());
+        let payload;
+
+        if (useE2ee) {
+            const mk = window.LTBCrypto.getMasterKey();
+            const plainData = {
+                schema: "lerntoolbox.fastbuzz.v1",
+                title: quiz.title,
+                description: quiz.description,
+                category: quiz.category,
+                tags: quiz.tags,
+                authorName: quiz.authorName || "Privat",
+                questions: quiz.questions
+            };
+            const encryptedPayload = await window.LTBCrypto.encryptJson(mk, plainData);
+            const encTitle = await window.LTBCrypto.encryptString(mk, quiz.title || "Privates Quiz");
+            const encDesc = quiz.description
+                ? await window.LTBCrypto.encryptString(mk, quiz.description)
+                : "";
+            payload = {
+                title: encTitle,
+                description: encDesc,
+                category: "Privat",
+                tags: [],
+                authorName: "Privat",
+                isPublic: false,
+                questionCount: Array.isArray(quiz.questions) ? quiz.questions.length : 0,
+                forkedFromId: quiz.forkedFromId || null,
+                encryptedPayload
+            };
+        } else {
+            payload = {
+                title: quiz.title,
+                description: quiz.description,
+                category: quiz.category,
+                tags: quiz.tags,
+                authorName: quiz.authorName || "Community",
+                isPublic,
+                forkedFromId: quiz.forkedFromId || null,
+                questions: quiz.questions
+            };
+        }
 
         if (isNew || !quiz.id || quiz.id.startsWith("fb_")) {
             const data = await apiRequest("/api/fastbuzz/quizzes", {
                 method: "POST",
                 body: JSON.stringify(payload)
             });
-            return normalizeQuiz(data.quiz);
+            const dec = await decryptCloudQuizRow(data.quiz);
+            return normalizeQuiz(dec);
         }
 
         const data = await apiRequest(`/api/fastbuzz/quizzes/${encodeURIComponent(quiz.id)}`, {
             method: "PUT",
             body: JSON.stringify(payload)
         });
-        return normalizeQuiz(data.quiz);
+        const dec = await decryptCloudQuizRow(data.quiz);
+        return normalizeQuiz(dec);
     }
 
     async function toggleCloudVisibility(id, isPublic, authorName) {
@@ -790,6 +862,7 @@
     }
 
     window.FastbuzzStore = {
+        MAX_QUIZZES_PER_USER,
         CATEGORIES,
         QUESTION_TYPES,
         TIME_LIMITS,

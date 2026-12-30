@@ -27,11 +27,228 @@ async function checkAuthStatus() {
             applyTheme(currentUser.theme);
             localStorage.setItem('osi_theme', currentUser.theme);
         }
+        if (window.LTBCrypto && typeof window.LTBCrypto.restoreSession === 'function') {
+            try {
+                const res = await window.LTBCrypto.restoreSession(currentUser.id);
+                updateE2eeUI();
+                if (res && res.status === 'locked' && !document.body.classList.contains('zuordnung-share-mode')) {
+                    showE2eeUnlockBanner(true);
+                } else {
+                    showE2eeUnlockBanner(false);
+                }
+            } catch (err) {
+                console.warn('E2EE restore error:', err);
+            }
+        }
         updateAuthUI(true);
     } else {
         currentUser = null;
+        if (window.LTBCrypto && typeof window.LTBCrypto.clearOnLogout === 'function') {
+            await window.LTBCrypto.clearOnLogout();
+        }
+        showE2eeUnlockBanner(false);
+        updateE2eeUI();
         updateAuthUI(false);
     }
+}
+
+function showE2eeUnlockBanner(show) {
+    const el = document.getElementById('e2ee-locked-banner');
+    if (el) el.style.display = show ? 'flex' : 'none';
+}
+
+function openE2eeUnlockModal() {
+    const modal = document.getElementById('e2ee-unlock-modal');
+    if (!modal) return;
+    const err = document.getElementById('e2ee-unlock-error');
+    if (err) err.style.display = 'none';
+    const pw = document.getElementById('e2ee-unlock-password');
+    if (pw) pw.value = '';
+    const rec = document.getElementById('e2ee-unlock-recovery');
+    if (rec) rec.value = '';
+    modal.style.display = 'flex';
+}
+
+function closeE2eeUnlockModal() {
+    const modal = document.getElementById('e2ee-unlock-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+async function submitE2eeUnlock() {
+    if (!currentUser || !window.LTBCrypto) return;
+    const pw = document.getElementById('e2ee-unlock-password')?.value || '';
+    const rec = document.getElementById('e2ee-unlock-recovery')?.value?.trim() || '';
+    const errEl = document.getElementById('e2ee-unlock-error');
+    if (errEl) errEl.style.display = 'none';
+
+    try {
+        if (rec) {
+            await window.LTBCrypto.unlockWithRecoveryCode(currentUser.id, rec);
+        } else if (pw) {
+            await window.LTBCrypto.unlockWithPassword(currentUser.id, pw);
+        } else {
+            if (errEl) {
+                errEl.textContent = 'Bitte gib dein Passwort oder deinen Recovery-Code ein.';
+                errEl.style.display = 'block';
+            }
+            return;
+        }
+        closeE2eeUnlockModal();
+        showE2eeUnlockBanner(false);
+        updateE2eeUI();
+        await fetchAllCloudProjects(true);
+        if (window.wheelTool && typeof window.wheelTool.onAuthChanged === 'function') {
+            window.wheelTool.onAuthChanged(true);
+        }
+        if (window.fastbuzzApp && typeof window.fastbuzzApp.onAuthChanged === 'function') {
+            window.fastbuzzApp.onAuthChanged(true, currentUser);
+        }
+        if (window.zuordnungenTool && typeof window.zuordnungenTool.onAuthChanged === 'function') {
+            window.zuordnungenTool.onAuthChanged(true, currentUser);
+        }
+    } catch (e) {
+        if (errEl) {
+            errEl.textContent = e.message || 'Tresor konnte nicht entsperrt werden. Bitte Passwort oder Recovery-Code prüfen.';
+            errEl.style.display = 'block';
+        }
+    }
+}
+
+function updateE2eeUI() {
+    const badge = document.getElementById('account-e2ee-status');
+    const mcpCb = document.getElementById('account-e2ee-mcp-compat');
+    const recoveryBox = document.getElementById('account-e2ee-recovery-box');
+    const recoveryVal = document.getElementById('account-e2ee-recovery-value');
+    if (mcpCb && window.LTBCrypto) {
+        mcpCb.checked = window.LTBCrypto.isKanbanMcpCompatEnabled();
+    }
+    if (!badge || !window.LTBCrypto) return;
+
+    const status = window.LTBCrypto.getStatus();
+    if (status === 'unlocked') {
+        badge.textContent = '🔒 Aktiv & entsperrt (AES-256-GCM)';
+        badge.style.color = '#10b981';
+    } else if (status === 'locked') {
+        badge.textContent = '🔐 Eingerichtet (Tresor gesperrt)';
+        badge.style.color = '#f59e0b';
+    } else if (status === 'unconfigured') {
+        badge.textContent = '⚠️ Noch nicht eingerichtet (bei nächster Anmeldung aktiv)';
+        badge.style.color = '#f59e0b';
+    } else {
+        badge.textContent = 'Nicht angemeldet';
+        badge.style.color = 'var(--text-muted)';
+    }
+
+    if (recoveryBox && recoveryVal && window.LTBCrypto.isUnlocked()) {
+        // Keep visible if user just generated one during this session
+    }
+}
+
+function toggleKanbanMcpCompat(checked) {
+    if (!window.LTBCrypto) return;
+    window.LTBCrypto.setKanbanMcpCompat(Boolean(checked));
+}
+
+async function regenerateE2eeRecoveryCodeUI() {
+    const errEl = document.getElementById('account-error');
+    const succEl = document.getElementById('account-success');
+    const box = document.getElementById('account-e2ee-recovery-box');
+    const val = document.getElementById('account-e2ee-recovery-value');
+    if (errEl) errEl.style.display = 'none';
+    if (succEl) succEl.style.display = 'none';
+
+    const pw = prompt('Bitte gib zur Bestätigung dein aktuelles Passwort ein:');
+    if (!pw) return;
+
+    try {
+        const newCode = await window.LTBCrypto.regenerateRecoveryCode(pw);
+        if (box && val) {
+            val.value = newCode;
+            box.style.display = 'block';
+        }
+        if (succEl) {
+            succEl.textContent = 'Neuer Recovery-Code erstellt. Bitte speichere ihn sicher ab!';
+            succEl.style.display = 'block';
+        }
+    } catch (e) {
+        if (errEl) {
+            errEl.textContent = e.message || 'Recovery-Code konnte nicht erneuert werden.';
+            errEl.style.display = 'block';
+        }
+    }
+}
+
+function copyE2eeRecoveryCode() {
+    const input = document.getElementById('account-e2ee-recovery-value');
+    if (!input || !input.value) return;
+    navigator.clipboard.writeText(input.value).then(() => {
+        const btn = document.getElementById('copy-e2ee-recovery-btn');
+        if (btn) {
+            const orig = btn.textContent;
+            btn.textContent = 'Kopiert!';
+            setTimeout(() => { btn.textContent = orig; }, 2000);
+        }
+    }).catch(() => {});
+}
+
+async function migrateLegacyCloudProjects() {
+    const errEl = document.getElementById('account-error');
+    const succEl = document.getElementById('account-success');
+    if (errEl) errEl.style.display = 'none';
+    if (succEl) succEl.style.display = 'none';
+
+    if (!currentUser || !window.LTBCrypto || !window.LTBCrypto.isUnlocked()) {
+        if (errEl) {
+            errEl.textContent = 'Bitte entsperre zuerst deinen E2EE-Tresor.';
+            errEl.style.display = 'block';
+        }
+        return;
+    }
+
+    const masterKey = window.LTBCrypto.getMasterKey();
+    const mcpPlain = window.LTBCrypto.isKanbanMcpCompatEnabled();
+    const { ok, data } = await fetchAPI('/api/projects');
+    if (!ok || !Array.isArray(data.projects)) {
+        if (errEl) {
+            errEl.textContent = 'Projekte konnten nicht geladen werden.';
+            errEl.style.display = 'block';
+        }
+        return;
+    }
+
+    let migrated = 0;
+    for (const p of data.projects) {
+        if (p.tool_name === 'kanban' && mcpPlain) continue;
+        const fullRes = await fetchAPI(`/api/projects/${encodeURIComponent(p.id)}`);
+        if (!fullRes.ok || !fullRes.data.project) continue;
+        const proj = fullRes.data.project;
+        const nameEncrypted = window.LTBCrypto.isEncryptedString(proj.project_name);
+        const dataEncrypted = window.LTBCrypto.isEncryptedEnvelope(proj.data_json);
+        if (nameEncrypted && dataEncrypted) continue;
+
+        const nextName = nameEncrypted ? proj.project_name : await window.LTBCrypto.encryptString(masterKey, proj.project_name);
+        let plainObj = proj.data_json;
+        if (typeof plainObj === 'string' && !dataEncrypted) {
+            try { plainObj = JSON.parse(plainObj); } catch (_) {}
+        }
+        const nextData = dataEncrypted
+            ? proj.data_json
+            : JSON.stringify(await window.LTBCrypto.encryptJson(masterKey, plainObj));
+
+        const putRes = await fetchAPI(`/api/projects/${encodeURIComponent(p.id)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ project_name: nextName, data_json: nextData })
+        });
+        if (putRes.ok) migrated++;
+    }
+
+    if (succEl) {
+        succEl.textContent = migrated > 0
+            ? `${migrated} bestehende Cloud-Projekt(e) wurden Ende-zu-Ende verschlüsselt.`
+            : 'Alle deine Cloud-Projekte sind bereits Ende-zu-Ende verschlüsselt.';
+        succEl.style.display = 'block';
+    }
+    await fetchAllCloudProjects(false);
 }
 
 function updateAuthUI(isLoggedIn) {
@@ -132,6 +349,7 @@ function openAccountModal() {
     // close burger menu
     const menu = document.getElementById('account-dropdown-menu');
     if (menu) menu.style.display = 'none';
+    updateE2eeUI();
     loadApiTokens();
 }
 function closeAccountModal() {
@@ -242,43 +460,144 @@ async function deleteApiToken(tokenId) {
     }
 }
 
+let pendingVerificationEmail = '';
+
+function isValidEmailClient(raw) {
+    const email = String(raw || '').trim().toLowerCase();
+    if (!email || email.length > 254) return false;
+    const atIdx = email.indexOf('@');
+    if (atIdx <= 0 || atIdx > 64) return false;
+    const local = email.slice(0, atIdx);
+    const domain = email.slice(atIdx + 1);
+    if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+    const tld = domain.split('.').pop() || '';
+    if (tld.length < 2) return false;
+    return /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(email);
+}
+
 // Submit forms
 async function submitLogin() {
-    const email = document.getElementById('login-email').value;
+    const email = document.getElementById('login-email').value.trim();
     const password = document.getElementById('login-password').value;
     const errEl = document.getElementById('login-error');
-    
+    const infoEl = document.getElementById('login-info');
+    const resendWrap = document.getElementById('login-resend-wrap');
+
     errEl.style.display = 'none';
+    if (infoEl) infoEl.style.display = 'none';
+    if (resendWrap) resendWrap.style.display = 'none';
+
     const { ok, data } = await fetchAPI('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password })
     });
-    
+
     if (ok) {
+        pendingVerificationEmail = '';
         closeLoginModal();
+        const meRes = await fetchAPI('/api/auth/me');
+        if (meRes.ok && meRes.data.user && window.LTBCrypto) {
+            try {
+                const e2eeRes = await window.LTBCrypto.initForLogin(meRes.data.user.id, password);
+                if (e2eeRes && e2eeRes.created && e2eeRes.recoveryCode) {
+                    const box = document.getElementById('account-e2ee-recovery-box');
+                    const val = document.getElementById('account-e2ee-recovery-value');
+                    if (box && val) {
+                        val.value = e2eeRes.recoveryCode;
+                        box.style.display = 'block';
+                    }
+                    setTimeout(() => {
+                        if (!document.body.classList.contains('zuordnung-share-mode')) {
+                            alert(
+                                '🔒 Ende-zu-Ende-Verschlüsselung aktiviert!\n\n' +
+                                'Dein persönlicher Recovery-Code (bitte sicher aufbewahren, z. B. für Passwort-Reset):\n\n' +
+                                e2eeRes.recoveryCode +
+                                '\n\nDu findest ihn in dieser Sitzung auch unter „Account verwalten“.'
+                            );
+                        }
+                    }, 200);
+                }
+            } catch (e) {
+                console.warn('E2EE init on login failed:', e);
+            }
+        }
         await checkAuthStatus();
     } else {
         errEl.innerText = data.error || 'Fehler beim Anmelden.';
+        errEl.style.display = 'block';
+        if (data.needsVerification && resendWrap) {
+            pendingVerificationEmail = data.email || email;
+            resendWrap.style.display = 'block';
+        }
+    }
+}
+
+async function resendVerificationEmail() {
+    const email = pendingVerificationEmail || document.getElementById('login-email')?.value?.trim() || '';
+    const errEl = document.getElementById('login-error');
+    const infoEl = document.getElementById('login-info');
+    const btn = document.getElementById('login-resend-btn');
+    if (!email) return;
+
+    if (btn) btn.disabled = true;
+    const { ok, data } = await fetchAPI('/api/auth/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({ email })
+    });
+    if (btn) btn.disabled = false;
+
+    if (ok) {
+        if (errEl) errEl.style.display = 'none';
+        if (infoEl) {
+            infoEl.innerText = data.message || 'Bestätigungs-E-Mail wurde erneut gesendet.';
+            infoEl.style.display = 'block';
+        }
+    } else if (errEl) {
+        errEl.innerText = data.error || 'E-Mail konnte nicht erneut gesendet werden.';
         errEl.style.display = 'block';
     }
 }
 
 async function submitRegister() {
-    const email = document.getElementById('register-email').value;
+    const email = document.getElementById('register-email').value.trim();
     const password = document.getElementById('register-password').value;
     const birth_date = document.getElementById('register-dob').value;
     const errEl = document.getElementById('register-error');
-    
+    const succEl = document.getElementById('register-success');
+    const submitBtn = document.getElementById('register-submit-btn');
+
     errEl.style.display = 'none';
+    if (succEl) succEl.style.display = 'none';
+
+    if (!isValidEmailClient(email)) {
+        errEl.innerText = 'Bitte gib eine gültige E-Mail-Adresse ein.';
+        errEl.style.display = 'block';
+        return;
+    }
+    if (!password || password.length < 6 || !birth_date) {
+        errEl.innerText = 'Bitte E-Mail, Passwort (min. 6 Zeichen) und Geburtsdatum angeben.';
+        errEl.style.display = 'block';
+        return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
     const { ok, data } = await fetchAPI('/api/auth/register', {
         method: 'POST',
         body: JSON.stringify({ email, password, birth_date })
     });
-    
+    if (submitBtn) submitBtn.disabled = false;
+
     if (ok) {
-        closeRegisterModal();
-        alert('Erfolgreich registriert. Du kannst dich jetzt anmelden.');
-        openLoginModal();
+        if (data.verificationRequired && succEl) {
+            pendingVerificationEmail = email;
+            succEl.innerText = 'Fast geschafft! Wir haben dir einen Bestätigungslink an ' + email + ' gesendet. Bitte bestätige deine E-Mail-Adresse, bevor du dich anmeldest.';
+            succEl.style.display = 'block';
+            document.getElementById('register-password').value = '';
+        } else {
+            closeRegisterModal();
+            alert('Erfolgreich registriert. Du kannst dich jetzt anmelden.');
+            openLoginModal();
+        }
     } else {
         errEl.innerText = data.error || 'Fehler bei der Registrierung.';
         errEl.style.display = 'block';
@@ -286,6 +605,9 @@ async function submitRegister() {
 }
 
 async function logout() {
+    if (window.LTBCrypto && typeof window.LTBCrypto.clearOnLogout === 'function') {
+        await window.LTBCrypto.clearOnLogout();
+    }
     await fetchAPI('/api/auth/logout', { method: 'POST' });
     await checkAuthStatus();
 }
@@ -294,6 +616,7 @@ async function submitResetPassword() {
     const email = document.getElementById('reset-email').value;
     const birth_date = document.getElementById('reset-dob').value;
     const new_password = document.getElementById('reset-new-password').value;
+    const recovery_code = document.getElementById('reset-recovery-code')?.value?.trim() || '';
     const errEl = document.getElementById('reset-password-error');
     const succEl = document.getElementById('reset-password-success');
     
@@ -306,12 +629,29 @@ async function submitResetPassword() {
     });
     
     if (ok) {
-        succEl.innerText = 'Dein Passwort wurde erfolgreich zurückgesetzt. Du kannst dich nun anmelden.';
+        let extraMsg = '';
+        if (recovery_code && window.LTBCrypto) {
+            // Log in transiently so /api/auth/e2ee can re-wrap the master key with the new password
+            const loginRes = await fetchAPI('/api/auth/login', {
+                method: 'POST',
+                body: JSON.stringify({ email, password: new_password })
+            });
+            if (loginRes.ok) {
+                try {
+                    await window.LTBCrypto.rewrapAfterPasswordReset(recovery_code, new_password);
+                    extraMsg = ' Dein E2EE-Tresor wurde mit dem neuen Passwort verknüpft.';
+                } catch (e) {
+                    extraMsg = ' Hinweis: Recovery-Code passte nicht zum E2EE-Tresor.';
+                }
+                await fetchAPI('/api/auth/logout', { method: 'POST' });
+            }
+        }
+        succEl.innerText = 'Dein Passwort wurde erfolgreich zurückgesetzt. Du kannst dich nun anmelden.' + extraMsg;
         succEl.style.display = 'block';
         setTimeout(() => {
             closeResetPasswordModal();
             openLoginModal();
-        }, 2000);
+        }, 2500);
     } else {
         errEl.innerText = data.error || 'Fehler beim Zurücksetzen.';
         errEl.style.display = 'block';
@@ -334,8 +674,7 @@ async function submitChangeEmail() {
     if (ok) {
         succEl.innerText = 'E-Mail erfolgreich geändert.';
         succEl.style.display = 'block';
-        if (currentUser) currentUser.email = email;
-        updateAuthUI(true);
+        await checkAuthStatus();
     } else {
         errEl.innerText = data.error || 'Fehler beim Ändern der E-Mail.';
         errEl.style.display = 'block';
@@ -399,6 +738,24 @@ async function fetchAllCloudProjects(loadActiveProject = false) {
             selectEl.appendChild(opt);
         });
 
+        // Decrypt project names asynchronously when E2EE vault is unlocked
+        if (window.LTBCrypto && window.LTBCrypto.isUnlocked()) {
+            const masterKey = window.LTBCrypto.getMasterKey();
+            toolProjects.forEach(async (p, idx) => {
+                if (window.LTBCrypto.isEncryptedString(p.project_name)) {
+                    try {
+                        const plainName = await window.LTBCrypto.decryptString(masterKey, p.project_name);
+                        p.project_name_plain = plainName;
+                        const opt = selectEl.options[idx + 1];
+                        if (opt && opt.value === p.id) {
+                            const dateStr = new Date(p.updated_at).toLocaleString('de-DE');
+                            opt.innerText = `🔒 ${plainName} (${dateStr})`;
+                        }
+                    } catch (_) {}
+                }
+            });
+        }
+
         // Restore last selected project from localStorage
         const lastProjectId = localStorage.getItem(`cloud_last_project_${tool}`);
         const targetId = currentVal || lastProjectId;
@@ -426,6 +783,15 @@ updateAuthUI = function(isLoggedIn) {
     }
     if (window.fastbuzzApp && typeof window.fastbuzzApp.onAuthChanged === 'function') {
         window.fastbuzzApp.onAuthChanged(isLoggedIn, currentUser);
+    }
+    if (window.shortenerTool && typeof window.shortenerTool.onAuthChanged === 'function') {
+        window.shortenerTool.onAuthChanged(Boolean(isLoggedIn && currentUser && currentUser.canUseShortener));
+    }
+    if (window.wheelTool && typeof window.wheelTool.onAuthChanged === 'function') {
+        window.wheelTool.onAuthChanged(Boolean(isLoggedIn));
+    }
+    if (window.zuordnungenTool && typeof window.zuordnungenTool.onAuthChanged === 'function') {
+        window.zuordnungenTool.onAuthChanged(Boolean(isLoggedIn), currentUser);
     }
 };
 
@@ -457,22 +823,29 @@ async function saveToCloud(toolName, forceNew = false) {
         if (!projectName) return;
     }
     
-    let dataJson = "";
+    let plainPayload = null;
     if (toolName === 'mindmap') {
-        const xml = serializeMindmapToXML();
-        dataJson = JSON.stringify({ xml });
+        plainPayload = { xml: serializeMindmapToXML() };
     } else if (toolName === 'kanban') {
-        const xml = generateKanbanXML();
-        dataJson = JSON.stringify({ xml });
+        plainPayload = { xml: generateKanbanXML() };
     } else if (toolName === 'flashcards') {
-        const xml = generateFlashcardsXML();
-        dataJson = JSON.stringify({ xml });
+        plainPayload = { xml: generateFlashcardsXML() };
     } else if (toolName === 'entschuldigungen') {
         const data = getExcuseData();
         data.signature = null;
-        dataJson = JSON.stringify(data);
+        plainPayload = data;
     }
-    
+
+    const useE2ee = Boolean(
+        window.LTBCrypto
+        && window.LTBCrypto.isUnlocked()
+        && !(toolName === 'kanban' && window.LTBCrypto.isKanbanMcpCompatEnabled())
+    );
+    const masterKey = useE2ee ? window.LTBCrypto.getMasterKey() : null;
+    const dataJson = useE2ee
+        ? JSON.stringify(await window.LTBCrypto.encryptJson(masterKey, plainPayload))
+        : JSON.stringify(plainPayload);
+
     let url = '/api/projects';
     let method = 'POST';
     let bodyObj = { tool_name: toolName, data_json: dataJson };
@@ -481,7 +854,9 @@ async function saveToCloud(toolName, forceNew = false) {
         url = `/api/projects/${selectedProjectId}`;
         method = 'PUT';
     } else {
-        bodyObj.project_name = projectName;
+        bodyObj.project_name = useE2ee
+            ? await window.LTBCrypto.encryptString(masterKey, projectName)
+            : projectName;
     }
     
     const { ok, data } = await fetchAPI(url, {
@@ -527,9 +902,17 @@ async function renameCloudProject(toolName) {
     if (!newName || newName.trim() === '') return;
     
     try {
+        const useE2ee = Boolean(
+            window.LTBCrypto
+            && window.LTBCrypto.isUnlocked()
+            && !(toolName === 'kanban' && window.LTBCrypto.isKanbanMcpCompatEnabled())
+        );
+        const projectNamePayload = useE2ee
+            ? await window.LTBCrypto.encryptString(window.LTBCrypto.getMasterKey(), newName.trim())
+            : newName.trim();
         const { data, ok } = await fetchAPI(`/api/projects/${projectId}`, {
             method: 'PUT',
-            body: JSON.stringify({ project_name: newName.trim() })
+            body: JSON.stringify({ project_name: projectNamePayload })
         });
         
         if (!ok) {
@@ -587,7 +970,17 @@ async function loadProjectData(projectId, toolName) {
         return;
     }
     
-    const parsedData = JSON.parse(data.project.data_json);
+    let parsedData;
+    try {
+        if (window.LTBCrypto && window.LTBCrypto.isEncryptedEnvelope(data.project.data_json)) {
+            parsedData = await window.LTBCrypto.decryptJson(window.LTBCrypto.getMasterKey(), data.project.data_json);
+        } else {
+            parsedData = JSON.parse(data.project.data_json);
+        }
+    } catch (err) {
+        alert('Dieses Projekt ist verschlüsselt. Bitte entsperre zuerst deinen E2EE-Tresor.');
+        return;
+    }
     
     if (toolName === 'mindmap') {
         resetMindmapState();
@@ -629,4 +1022,25 @@ function loadExcuseDataToUI(data) {
 // Start auth check when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
     checkAuthStatus();
+
+    const params = new URLSearchParams(window.location.search);
+    const verified = params.get('verified');
+    if (verified) {
+        params.delete('verified');
+        const nextUrl = window.location.pathname + (params.toString() ? `?${params.toString()}` : '') + window.location.hash;
+        window.history.replaceState({}, '', nextUrl);
+
+        if (typeof openLoginModal === 'function') openLoginModal();
+        const errEl = document.getElementById('login-error');
+        const infoEl = document.getElementById('login-info');
+        if (verified === '1' && infoEl) {
+            infoEl.innerText = 'Deine E-Mail-Adresse wurde bestätigt! Du kannst dich jetzt anmelden.';
+            infoEl.style.display = 'block';
+        } else if (errEl) {
+            errEl.innerText = verified === 'expired'
+                ? 'Der Bestätigungslink ist abgelaufen. Bitte fordere nach der Anmeldung einen neuen Link an.'
+                : 'Der Bestätigungslink ist ungültig.';
+            errEl.style.display = 'block';
+        }
+    }
 });

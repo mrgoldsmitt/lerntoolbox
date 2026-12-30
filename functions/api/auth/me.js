@@ -1,4 +1,6 @@
 import { getSession } from '../utils.js';
+import { normalizeEmail, isValidEmail } from './_email.js';
+import { isShortenerAllowedEmail } from '../shortlinks/_shared.js';
 
 export async function onRequestGet({ request, env }) {
     try {
@@ -14,8 +16,18 @@ export async function onRequestGet({ request, env }) {
         if (results.length === 0) {
             return new Response(JSON.stringify({ user: null }), { status: 200 });
         }
+
+        const email = results[0].email;
+        const canUseShortener = isShortenerAllowedEmail(email, env);
         
-        return new Response(JSON.stringify({ user: { email: results[0].email, theme: results[0].theme } }), { status: 200 });
+        return new Response(JSON.stringify({
+            user: {
+                id: userId,
+                email,
+                theme: results[0].theme,
+                canUseShortener
+            }
+        }), { status: 200 });
     } catch (e) {
         return new Response(JSON.stringify({ error: e.message }), { status: 500 });
     }
@@ -37,14 +49,14 @@ export async function onRequestPut({ request, env }) {
             return new Response(JSON.stringify({ success: true }), { status: 200 });
         }
         
-        const { email } = body;
-        
-        if (!email) {
-            return new Response(JSON.stringify({ error: 'E-Mail darf nicht leer sein' }), { status: 400 });
+        const email = normalizeEmail(body.email);
+
+        if (!isValidEmail(email)) {
+            return new Response(JSON.stringify({ error: 'Bitte gib eine gültige E-Mail-Adresse ein' }), { status: 400 });
         }
-        
+
         // Check if new email is already taken by another user
-        const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ? AND id != ?')
+        const existing = await env.DB.prepare('SELECT id FROM users WHERE LOWER(email) = ? AND id != ?')
             .bind(email, userId)
             .all();
             

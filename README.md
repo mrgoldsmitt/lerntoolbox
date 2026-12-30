@@ -1,7 +1,7 @@
 # Lerntoolbox
 
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
-[![Release](https://img.shields.io/badge/Release-v0.15.6-green.svg)](https://github.com/mrgoldsmitt/lerntoolbox/releases)
+[![Release](https://img.shields.io/badge/Release-v0.18.0-green.svg)](https://github.com/mrgoldsmitt/lerntoolbox/releases)
 [![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20PWA-orange.svg)](https://lerntoolbox.mrgoldsmitt.work)
 
 Die **Lerntoolbox** ist eine webbasierte Lern- und Produktivitätsplattform, die speziell für den Einsatz im Schulunterricht, für Lehrkräfte sowie für Lernende entwickelt wurde. Sie bietet interaktive Werkzeuge zur Strukturierung, Visualisierung und Organisation von Lerninhalten – komplett responsiv, datensparsam und mit voller Offline-Unterstützung (Progressive Web App).
@@ -18,6 +18,9 @@ Die **Lerntoolbox** ist eine webbasierte Lern- und Produktivitätsplattform, die
 - **📟 Digiboard (Klassenzimmer-Dashboard):** Interaktive Tafel-Widgets (Ampel, Timer, Würfel, Zufallsgenerator, Uhr, Textnotizen, Zeichenfeld).
 - **🤖 KI-Prompt-Helfer:** Strukturierter Baukasten für didaktische Text- und Bild-Prompts.
 - **🔗 QR-Code Generator:** Schnelles Erstellen und Herunterladen von QR-Codes für Unterrichtsmaterialien.
+- **🍅 Pomodoro-Timer:** Stabiler Fokus-Timer mit driftfreier Zeitmessung, wachsender SVG-Tomatenpflanze, Wake-Lock-Unterstützung und optionalem Ton.
+- **🎡 Drehrad (Support):** Individuelles Zufalls-Drehrad mit flüssiger Canvas-Physik, Tick- & Gewinnton, Konfetti-Effekt, Ergebnis-Karte, Fokus- & Vollbildmodus, Mischen/Sortieren/Duplikate-Filter, automatischem Entfernen aus der Runde sowie Verlauf & Rundenarchiv. Angemeldete Nutzer können beliebig viele Drehräder in der Cloud speichern, umbenennen, kopieren, bearbeiten und löschen.
+- **📋 Zuordnungslisten (Support, E2EE):** Ende-zu-Ende-verschlüsselte Selbsteintragungslisten (orientiert an WebUntis-Toolbox, jedoch ohne WebUntis-Login). Pro Liste wählbar: *Nur angemeldete Lerntoolbox-Benutzer* (isolierter Zugriff nur auf diese eine Liste, optional E-Mail-Hash-Whitelist) oder *Öffentlicher Link*. Mit Mobile-First **rechter Seitenleiste** für Optionen/Teilen/Regeln, QR-Code sowie Client-Side-Export als **PDF-Liste**, **PDF-Aushang (QR)** und **Excel (`.xlsx`)**.
 - **✂️ Link-Kürzer (Account-gebunden):** Erstellen und Verwalten kurzer Weiterleitungen unter `mrgoldsmitt.work/<suffix>` (exklusiv für den freigeschalteten Account nach Anmeldung sichtbar).
 
 ---
@@ -25,9 +28,11 @@ Die **Lerntoolbox** ist eine webbasierte Lern- und Produktivitätsplattform, die
 ## ✨ Features
 
 - **Offline First (PWA):** Kann als Progressive Web App (PWA) auf Mobilgeräten, Tablets und Desktop-Browsern installiert werden und funktioniert auch komplett ohne Internetverbindung.
+- **Ende-zu-Ende-Verschlüsselung (E2EE):** Zero-Knowledge-Verschlüsselung via Web Crypto API (`AES-256-GCM`, `PBKDF2-SHA256` mit 210.000 Iterationen) für alle Cloud-Projekte, privaten Fastbuzz-Quizzes und Zuordnungslisten (inkl. Recovery-Code und `#k=`-Fragment-Schlüsseln für geteilte Listen).
+- **Mobile-First Floating Action Buttons (FAB):** Kontextsensitive `+`-Buttons unten rechts (inkl. Speed-Dial-Menüs) für alle unterstützten Tools.
 - **Optionale Cloud-Synchronisation:** Nahtlose Synchronisation von Projekten über Cloudflare Pages Functions und Cloudflare D1 (Serverless SQLite).
 - **Datenschutz & Datensparsamkeit:** Die Nutzung ist standardmäßig lokal und anonym möglich. Keine Werbetracker, keine Analyse-Cookies. Cloud-Nutzung ist rein optional.
-- **Modernes Design:** Übersichtliche Oberfläche mit 5 Themes (Hell, Dunkel, Graustufen, Dunkelgrau sowie dem **WebUntis-Stil** mit kollabierbarer Desktop-Icon-Leiste) inklusive einheitlichem mobilem/tablet Edge-Swipe-Drawer in allen Themes und responsivem Layout für Smartphone, Tablet und Großbildschirm.
+- **Modernes Design:** Übersichtliche Oberfläche mit 7 Themes (Hell, Dunkel, Graustufen, Dunkelgrau, **WebUntis-Stil** mit kollabierbarer Desktop-Icon-Leiste sowie **MrGoldsmitt Hell** & **MrGoldsmitt Dunkel** im Stil der Landingpage) inklusive einheitlichem mobilem/tablet Edge-Swipe-Drawer in allen Themes und responsivem Layout für Smartphone, Tablet und Großbildschirm.
 
 ---
 

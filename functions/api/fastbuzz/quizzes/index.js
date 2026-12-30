@@ -1,5 +1,5 @@
 import { getSession, generateId } from "../../utils.js";
-import { jsonResponse, validateAndNormalizeQuiz, formatQuizRow } from "../_shared.js";
+import { jsonResponse, validateAndNormalizeQuiz, formatQuizRow, checkUserQuizLimit } from "../_shared.js";
 
 export async function onRequestGet({ request, env }) {
     try {
@@ -24,6 +24,11 @@ export async function onRequestPost({ request, env }) {
         const userId = await getSession(request, env);
         if (!userId) {
             return jsonResponse({ error: "Nicht authentifiziert" }, 401);
+        }
+
+        const limitErr = await checkUserQuizLimit(env, userId);
+        if (limitErr) {
+            return jsonResponse({ error: limitErr }, 403);
         }
 
         const body = await request.json().catch(() => null);
