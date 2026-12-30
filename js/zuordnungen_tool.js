@@ -694,10 +694,23 @@
     }
 
     // -------------------------------------------------------------------------
-    // Owner Workspace: Loading & Crypto
+    // Owner Workspace: Loading & Crypto (no vault lock required)
     // -------------------------------------------------------------------------
+    async function resolveOwnerRawKey(ownerWrappedKey) {
+        if (!ownerWrappedKey || typeof ownerWrappedKey !== 'string') {
+            throw new Error('Kein Listen-Schlüssel vorhanden.');
+        }
+        if (ownerWrappedKey.startsWith('raw:')) {
+            return root.LTBCrypto.base64UrlToBytes(ownerWrappedKey.slice(4));
+        }
+        if (ownerWrappedKey.startsWith('v1:') && root.LTBCrypto && root.LTBCrypto.isUnlocked()) {
+            return root.LTBCrypto.unwrapListKey(ownerWrappedKey);
+        }
+        throw new Error('Ältere Tresor-verschlüsselte Liste. Bitte entsperre deinen Tresor.');
+    }
+
     async function loadLists() {
-        if (!state.isLoggedIn || !root.LTBCrypto || !root.LTBCrypto.isUnlocked()) {
+        if (!state.isLoggedIn) {
             state.lists = [];
             render();
             return;
@@ -712,7 +725,7 @@
         const decrypted = [];
         for (const row of (data.lists || [])) {
             try {
-                const rawListKey = await root.LTBCrypto.unwrapListKey(row.owner_wrapped_key);
+                const rawListKey = await resolveOwnerRawKey(row.owner_wrapped_key);
                 const listCryptoKey = await root.LTBCrypto.importRawKey(rawListKey, false);
                 const keyB64u = root.LTBCrypto.bytesToBase64Url(rawListKey);
                 rawListKey.fill(0);
@@ -744,7 +757,10 @@
     }
 
     async function openList(listId) {
-        if (!state.isLoggedIn || !root.LTBCrypto || !root.LTBCrypto.isUnlocked()) return;
+        if (!state.isLoggedIn) {
+            if (typeof openLoginModal === 'function') openLoginModal();
+            return;
+        }
         const { ok, data } = await apiFetch(`/api/assignments/${encodeURIComponent(listId)}`);
         if (!ok || !data.list) {
             showBanner('error', data.error || 'Liste konnte nicht geladen werden.');
@@ -752,7 +768,7 @@
         }
         const row = data.list;
         try {
-            const rawListKey = await root.LTBCrypto.unwrapListKey(row.owner_wrapped_key);
+            const rawListKey = await resolveOwnerRawKey(row.owner_wrapped_key);
             const listCryptoKey = await root.LTBCrypto.importRawKey(rawListKey, false);
             const keyB64u = root.LTBCrypto.bytesToBase64Url(rawListKey);
             rawListKey.fill(0);
@@ -793,9 +809,8 @@
             state.view = 'detail';
             state.drawerOpen = false;
             render();
-            if (window.LTBFab) window.LTBFab.refresh();
         } catch (err) {
-            showBanner('error', 'Liste konnte nicht entschlüsselt werden.');
+            showBanner('error', 'Liste konnte nicht geladen werden: ' + (err.message || 'Unbekannter Fehler'));
         }
     }
 
@@ -804,7 +819,6 @@
         state.activeList = null;
         state.drawerOpen = false;
         loadLists();
-        if (window.LTBFab) window.LTBFab.refresh();
     }
 
     function buildPayloadFromActive(list) {
@@ -899,10 +913,6 @@
             if (typeof openLoginModal === 'function') openLoginModal();
             return;
         }
-        if (!root.LTBCrypto || !root.LTBCrypto.isUnlocked()) {
-            if (typeof openE2eeUnlockModal === 'function') openE2eeUnlockModal();
-            return;
-        }
         const dlg = document.getElementById('asg-create-dialog');
         if (!dlg) return;
         document.getElementById('asg-create-title').value = '';
@@ -934,7 +944,7 @@
 
         const listKeyObj = await root.LTBCrypto.generateAesKey(true);
         const rawListKey = await root.LTBCrypto.exportRawKey(listKeyObj);
-        const ownerWrappedKey = await root.LTBCrypto.wrapListKey(rawListKey);
+        const ownerWrappedKey = 'raw:' + root.LTBCrypto.bytesToBase64Url(rawListKey);
         rawListKey.fill(0);
 
         const payloadObj = {
@@ -1242,27 +1252,19 @@
                             <div class="asg-topbar-icon">📋</div>
                             <div>
                                 <h2>Zuordnungslisten</h2>
-                                <p class="asg-topbar-sub">Ende-zu-Ende-verschlüsselte Selbsteintragung</p>
+                                <p class="asg-topbar-sub">Selbsteintragung &amp; Organisation mit Anmeldung</p>
                             </div>
                         </div>
                     </div>
-                    <div class="asg-empty">
-                        <p style="margin: 0; max-width: 460px;">
-                            Melde dich mit deinem Lerntoolbox-Konto an, um Ende-zu-Ende-verschlüsselte Zuordnungslisten zu erstellen, zu teilen und als PDF oder Excel zu exportieren.
-                        </p>
-                        <button type="button" class="btn-primary" onclick="openLoginModal()">Anmelden</button>
-                    </div>
-                </div>
-            `;
-            return;
-        }
-
-        if (root.LTBCrypto && !root.LTBCrypto.isUnlocked()) {
-            container.innerHTML = `
-                <div class="asg-shell">
-                    <div class="asg-empty">
-                        <p style="margin: 0;">🔒 Dein E2EE-Tresor ist gesperrt. Bitte entsperre ihn, um deine Zuordnungslisten zu öffnen.</p>
-                        <button type="button" class="btn-primary" onclick="openE2eeUnlockModal()">Tresor entsperren</button>
+                    <div class="asg-empty" style="gap: 0.9rem;">
+                        <div class="asg-alert asg-alert-info" style="max-width: 520px; text-align: left;">
+                            <strong>🔒 Anmeldung in der Lerntoolbox erforderlich</strong><br>
+                            Um Zuordnungslisten zu erstellen, zu bearbeiten und zu exportieren, melde dich bitte mit deinem Lerntoolbox-Konto an.
+                        </div>
+                        <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center;">
+                            <button type="button" class="btn-primary" style="min-height: 44px; padding: 0.5rem 1.1rem;" onclick="openLoginModal()">Anmelden</button>
+                            <button type="button" class="btn-secondary" style="min-height: 44px; padding: 0.5rem 1.1rem;" onclick="openRegisterModal()">Konto registrieren</button>
+                        </div>
                     </div>
                 </div>
             `;
@@ -1324,8 +1326,11 @@
                         <div class="asg-topbar-icon">📋</div>
                         <div>
                             <h2>Zuordnungslisten</h2>
-                            <p class="asg-topbar-sub"><span class="asg-badge asg-badge-e2ee">🔒 Ende-zu-Ende-verschlüsselt</span></p>
+                            <p class="asg-topbar-sub"><span class="asg-badge asg-badge-e2ee">🔒 Link-verschlüsselt</span></p>
                         </div>
+                    </div>
+                    <div class="asg-topbar-actions">
+                        <button type="button" class="btn-primary" style="min-height: 42px; padding: 0.45rem 0.95rem;" onclick="window.zuordnungenTool.openCreateModal()">+ Neue Liste</button>
                     </div>
                 </div>
                 <div id="asg-status-banner" class="asg-alert" style="display:none;"></div>
@@ -1352,7 +1357,7 @@
         const shareUrl = buildShareUrl(list.share_token, list.keyB64u);
 
         const itemsHtml = items.length === 0
-            ? `<div class="asg-empty"><p style="margin:0;">Noch keine Einträge angelegt. Nutze das Formular oder den „+“-Button unten rechts.</p></div>`
+            ? `<div class="asg-empty"><p style="margin:0;">Noch keine Einträge angelegt. Nutze das Formular oben, um den ersten Eintrag hinzuzufügen.</p></div>`
             : items.map((item, idx) => {
                 const asgs = entries.filter(e => e.item_id === item.id);
                 const mx = Number(item.max_assignees) || 0;
@@ -1901,10 +1906,6 @@
         }
     }
 
-    function getFabMode() {
-        return state.view === 'detail' ? 'detail' : 'overview';
-    }
-
     function initFromLocation() {
         const share = parseShareFromLocation();
         if (share) {
@@ -1929,7 +1930,6 @@
         onActivate,
         onAuthChanged,
         initFromLocation,
-        getFabMode,
         loadLists,
         openList,
         backToOverview,

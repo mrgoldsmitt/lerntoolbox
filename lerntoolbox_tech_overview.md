@@ -12,7 +12,7 @@ tags:
   - domain/education
   - license/cc-by-nc-4.0
 type: web-application-architecture
-version: "0.18.0"
+version: "0.18.1"
 status: production-ready
 stack:
   frontend: "Vanilla HTML5, CSS3, JavaScript (SPA, PWA Offline-First)"
@@ -45,13 +45,13 @@ Ursprünglich als reine Frontend-App ohne Serveranbindung konzipiert ("Offline F
 
 ## 2. Architektur & Tech-Stack
 
-- **Frontend:** Vanilla HTML, CSS, JavaScript (`index.html`, `style.css`, `css/webuntis-theme.css`, `css/mrgoldsmitt-theme.css`, `css/wheel.css`, `css/zuordnungen.css`, `script.js`, `js/webuntis-drawer.js`, `js/e2ee.js`, `js/wheel_tool.js`, `js/zuordnungen_tool.js`, `js/fab.js`, `js/fastbuzz/`, `js/digiboard/`).
+- **Frontend:** Vanilla HTML, CSS, JavaScript (`index.html`, `style.css`, `css/webuntis-theme.css`, `css/mrgoldsmitt-theme.css`, `css/wheel.css`, `css/zuordnungen.css`, `script.js`, `js/webuntis-drawer.js`, `js/e2ee.js`, `js/wheel_tool.js`, `js/zuordnungen_tool.js`, `js/fastbuzz/`, `js/digiboard/`).
 - **Backend (API):** Cloudflare Pages Functions (`functions/api/`, `functions/zuordnung/[token].js`).
 - **Echtzeit-Engine (Fastbuzz):** Dedizierter Cloudflare Durable Objects Worker (`workers/fastbuzz-realtime/`, Binding `FASTBUZZ_ROOMS`) mit SQLite-Storage (`FastbuzzRoom`) und WebSocket Hibernation API.
 - **Datenbank:** Cloudflare D1 (SQLite, `schema.sql` — 10 Tabellen inkl. `user_e2ee_keys`, `assignment_lists`, `assignment_entries`).
 - **Hosting & CDN:** Cloudflare Pages.
-- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v49`), adaptivem Schwarz/Weiß-Favicon (`favicon.svg`) sowie Theme-abhängigen Manifest-/Icon-Sets (`manifest.json` / `manifest-light.json`).
-- **Verschlüsselung (E2EE):** Zero-Knowledge-Tresor (`js/e2ee.js`) auf Basis der Web Crypto API (`AES-256-GCM` + `PBKDF2-SHA256` mit 210.000 Iterationen). MasterKey wird als non-extractable `CryptoKey` in IndexedDB gespeichert. Cloud-Projekte (`projects`), private Fastbuzz-Quizzes (`is_public = 0`) und sämtliche Zuordnungslisten (`assignment_lists`, `assignment_entries`) werden clientseitig verschlüsselt. Geteilte Listen nutzen einen eigenen 256-Bit `ListKey`, der ausschließlich im URL-Fragment (`#k=<base64url>`) liegt.
+- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v50`), adaptivem Schwarz/Weiß-Favicon (`favicon.svg`) sowie Theme-abhängigen Manifest-/Icon-Sets (`manifest.json` / `manifest-light.json`).
+- **Verschlüsselung (E2EE):** Zero-Knowledge-Tresor (`js/e2ee.js`) auf Basis der Web Crypto API (`AES-256-GCM` + `PBKDF2-SHA256` mit 210.000 Iterationen). MasterKey wird als non-extractable `CryptoKey` in IndexedDB gespeichert. Cloud-Projekte (`projects`) und private Fastbuzz-Quizzes (`is_public = 0`) werden clientseitig über den Tresor verschlüsselt. **Zuordnungslisten** (`assignment_lists`, `assignment_entries`) benötigen **keine Tresor-Entsperrung** (eine reguläre Lerntoolbox-Anmeldung genügt; für nicht angemeldete Besucher wird ein Hinweis angezeigt). Ihre Daten sind per `AES-256-GCM` mit einem Listen-eigenen 256-Bit-Schlüssel verschlüsselt (`raw:<base64url>` für den Owner bzw. `#k=<base64url>` im URL-Fragment für geteilte Links; ältere `v1:`-Tresor-Listen bleiben abwärtskompatibel lesbar).
 - **Authentifizierung:** `HttpOnly`- und `Secure`-Cookies mit serverseitig generierten Sessions. Passwörter werden per WebCrypto-API (SHA-256) gehasht.
 - **Lizenz:** [Creative Commons Namensnennung - Nicht-kommerziell 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
 

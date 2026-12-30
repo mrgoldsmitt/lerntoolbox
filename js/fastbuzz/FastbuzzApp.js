@@ -378,9 +378,6 @@
             if (view === "library") this.renderBody();
             if (view === "catalog") this.loadCatalog();
             if (view === "editor") this.renderBody();
-            if (window.LTBFab && typeof window.LTBFab.refresh === "function") {
-                window.LTBFab.refresh();
-            }
         }
 
         renderShell() {

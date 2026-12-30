@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lerntoolbox-v49';
+const CACHE_NAME = 'lerntoolbox-v50';
 
 // CRITICAL: These MUST exist for the app to run. Install will fail if these fail.
 const ASSETS_CRITICAL = [
@@ -15,7 +15,6 @@ const ASSETS_CRITICAL = [
   './js/webuntis-drawer.js',
   './js/e2ee.js',
   './js/zuordnungen_tool.js',
-  './js/fab.js',
   './js/cloud-sync.js',
   './js/digiboard/Digiboard.js',
   './js/digiboard/WidgetManager.js',
@@ -200,7 +199,6 @@ self.addEventListener('fetch', (event) => {
     || event.request.url.includes('zuordnungen.css')
     || event.request.url.includes('zuordnungen_tool.js')
     || event.request.url.includes('e2ee.js')
-    || event.request.url.includes('fab.js')
     || event.request.url.includes('cloud-sync.js')
     || event.request.url.includes('digiboard')
     || event.request.url.includes('fastbuzz');

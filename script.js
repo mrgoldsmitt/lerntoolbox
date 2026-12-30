@@ -1581,10 +1581,6 @@ function setMode(mode, silent = false) {
         changelogSection.classList.add('active');
     }
 
-    if (window.LTBFab && typeof window.LTBFab.updateForMode === 'function') {
-        window.LTBFab.updateForMode(mode);
-    }
-
     // Mobile: Close Sidebar on selection
     if (window.WebUntisDrawer && window.WebUntisDrawer.isActive()) {
         const mainContent = document.querySelector('.main-content');
