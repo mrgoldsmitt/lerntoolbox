@@ -50,7 +50,7 @@ Ursprünglich als reine Frontend-App ohne Serveranbindung konzipiert ("Offline F
 - **Echtzeit-Engine (Fastbuzz):** Dedizierter Cloudflare Durable Objects Worker (`workers/fastbuzz-realtime/`, Binding `FASTBUZZ_ROOMS`) mit SQLite-Storage (`FastbuzzRoom`) und WebSocket Hibernation API.
 - **Datenbank:** Cloudflare D1 (SQLite, `schema.sql` — 10 Tabellen inkl. `user_e2ee_keys`, `assignment_lists`, `assignment_entries`).
 - **Hosting & CDN:** Cloudflare Pages.
-- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v48`), adaptivem Schwarz/Weiß-Favicon (`favicon.svg`) sowie Theme-abhängigen Manifest-/Icon-Sets (`manifest.json` / `manifest-light.json`).
+- **Offline & PWA:** Service Worker (`sw.js`) mit Cache-Storage API (`lerntoolbox-v49`), adaptivem Schwarz/Weiß-Favicon (`favicon.svg`) sowie Theme-abhängigen Manifest-/Icon-Sets (`manifest.json` / `manifest-light.json`).
 - **Verschlüsselung (E2EE):** Zero-Knowledge-Tresor (`js/e2ee.js`) auf Basis der Web Crypto API (`AES-256-GCM` + `PBKDF2-SHA256` mit 210.000 Iterationen). MasterKey wird als non-extractable `CryptoKey` in IndexedDB gespeichert. Cloud-Projekte (`projects`), private Fastbuzz-Quizzes (`is_public = 0`) und sämtliche Zuordnungslisten (`assignment_lists`, `assignment_entries`) werden clientseitig verschlüsselt. Geteilte Listen nutzen einen eigenen 256-Bit `ListKey`, der ausschließlich im URL-Fragment (`#k=<base64url>`) liegt.
 - **Authentifizierung:** `HttpOnly`- und `Secure`-Cookies mit serverseitig generierten Sessions. Passwörter werden per WebCrypto-API (SHA-256) gehasht.
 - **Lizenz:** [Creative Commons Namensnennung - Nicht-kommerziell 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).

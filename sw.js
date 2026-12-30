@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lerntoolbox-v48';
+const CACHE_NAME = 'lerntoolbox-v49';
 
 // CRITICAL: These MUST exist for the app to run. Install will fail if these fail.
 const ASSETS_CRITICAL = [
@@ -100,10 +100,15 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // NEVER cache API requests — always go to network for fresh data
+  // NEVER cache API requests or isolated /zuordnung/ share routes — always go to network
   if (event.request.url.includes('/api/')) {
     return;
   }
+  try {
+    if (new URL(event.request.url).pathname.startsWith('/zuordnung/')) {
+      return;
+    }
+  } catch (_) {}
 
   if (event.request.url.endsWith('.map')) {
     event.respondWith(new Response(null, { status: 404, statusText: 'Not Found' }));

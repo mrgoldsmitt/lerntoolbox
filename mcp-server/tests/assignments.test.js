@@ -8,6 +8,7 @@ import { onRequestGet as detailGet, onRequestPut as detailPut, onRequestDelete a
 import { onRequestPost as entryPost, onRequestDelete as entryDelete } from '../../functions/api/assignments/[id]/entries.js';
 import { onRequestGet as shareGet } from '../../functions/api/assignments/share/[token].js';
 import { onRequestPost as shareToggle } from '../../functions/api/assignments/share/[token]/toggle.js';
+import { onRequestGet as shareRouteGet } from '../../functions/zuordnung/[token].js';
 import { sha256Hex } from '../../functions/api/assignments/_shared.js';
 
 const LTBCrypto = globalThis.LTBCrypto;
@@ -391,4 +392,35 @@ test('Excel OOXML (.xlsx) builder generates valid workbook & escaped worksheets'
     assert.ok(files['xl/worksheets/sheet1.xml'].includes('Klassenfrühstück &lt;A &amp; B&gt;'));
     assert.ok(files['xl/worksheets/sheet2.xml'].includes('Lisa Offen'));
     assert.ok(files['xl/worksheets/sheet2.xml'].includes('Noch offen'));
+});
+
+test('/zuordnung/[token] route injects <base href="/"> and rejects dotted asset names with 404', async () => {
+    const fakeEnv = {
+        ASSETS: {
+            async fetch() {
+                return new Response('<!DOCTYPE html><html><head><title>Lerntoolbox</title></head><body></body></html>', {
+                    status: 200,
+                    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+                });
+            }
+        }
+    };
+
+    const okRes = await shareRouteGet({
+        request: new Request('https://lerntoolbox.mrgoldsmitt.work/zuordnung/abc123_XYZ'),
+        env: fakeEnv,
+        params: { token: 'abc123_XYZ' }
+    });
+    assert.strictEqual(okRes.status, 200);
+    assert.strictEqual(okRes.headers.get('Cache-Control'), 'no-store');
+    assert.strictEqual(okRes.headers.get('Referrer-Policy'), 'no-referrer');
+    const html = await okRes.text();
+    assert.ok(html.includes('<base href="/">'));
+
+    const assetRes = await shareRouteGet({
+        request: new Request('https://lerntoolbox.mrgoldsmitt.work/zuordnung/style.css'),
+        env: fakeEnv,
+        params: { token: 'style.css' }
+    });
+    assert.strictEqual(assetRes.status, 404);
 });
